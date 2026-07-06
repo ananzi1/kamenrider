@@ -41,4 +41,5 @@ export interface WatchHistory {
 // App configuration
 export interface AppConfig {
   videoDirectories: string[]
+  volume?: number // 0-1, saved playback volume
 }

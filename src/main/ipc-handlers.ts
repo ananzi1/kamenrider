@@ -4,6 +4,7 @@ import { existsSync } from 'fs'
 import { scanVideos } from './scanner'
 import { getConfig, setConfig, getHistory, getAllHistory, saveProgress } from './storage'
 import { getCoverFile } from '../shared/series-covers'
+import type { AppConfig } from '../shared/types'
 
 export function registerIpcHandlers(): void {
   // --- Scanner ---
@@ -26,7 +27,7 @@ export function registerIpcHandlers(): void {
   })
 
   ipcMain.handle('set-config', async (_event, key: string, value: unknown) => {
-    setConfig(key as 'videoDirectories', value)
+    setConfig(key as keyof AppConfig, value)
     return getConfig()
   })
 

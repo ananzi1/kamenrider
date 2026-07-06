@@ -34,6 +34,16 @@ const VideoControls = forwardRef<VideoControlsHandle, Props>(function VideoContr
   const onShowChangeRef = useRef(onShowChange)
   onShowChangeRef.current = onShowChange
 
+  // Persist volume to config after changes settle
+  const saveVolumeTimer = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => {
+    clearTimeout(saveVolumeTimer.current)
+    saveVolumeTimer.current = setTimeout(() => {
+      window.electronAPI.setConfig('volume', volume)
+    }, 500)
+    return () => clearTimeout(saveVolumeTimer.current)
+  }, [volume])
+
   const [show, setShow] = useState(true)
   const [wakeKey, setWakeKey] = useState(0)
   const [seeking, setSeeking] = useState(false)

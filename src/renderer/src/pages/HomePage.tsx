@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAppStore } from '../stores/useAppStore'
+import { usePlayerStore } from '../stores/usePlayerStore'
 import DirectoryConfig from '../components/DirectoryConfig'
 import SeriesList from '../components/SeriesList'
 import { FolderOpen, Search } from '../components/Icons'
@@ -16,6 +17,8 @@ export default function HomePage(): JSX.Element {
     setIsScanning
   } = useAppStore()
 
+  const setVolume = usePlayerStore((s) => s.setVolume)
+
   const [configOpen, setConfigOpen] = useState(false)
   const [initialized, setInitialized] = useState(false)
 
@@ -24,6 +27,11 @@ export default function HomePage(): JSX.Element {
     ;(async () => {
       const config = await window.electronAPI.getConfig()
       setVideoDirectories(config.videoDirectories)
+
+      // Restore saved volume (default 1)
+      if (config.volume != null) {
+        setVolume(config.volume)
+      }
 
       if (config.videoDirectories.length > 0) {
         setIsScanning(true)
