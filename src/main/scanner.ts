@@ -31,24 +31,35 @@ function detectCategory(dirName: string): SeriesCategory {
   return 'TV正片' // default
 }
 
+// 分辨率 / 声道等常见“非集数”裸数字，命中时跳过继续找下一个候选
+const IGNORED_EPISODE_NUMBERS = new Set([480, 540, 576, 720])
+
+function isValidEpisodeNumber(num: number): boolean {
+  return Number.isInteger(num) && num > 0 && num < 1000 && !IGNORED_EPISODE_NUMBERS.has(num)
+}
+
+/**
+ * 从文件名解析集数。
+ * 规则按可信度从高到低依次尝试；数字后允许紧跟 vN 版本后缀（如 15v2 表示第 15 集修订版），
+ * 并通过前后断言只接受完整数字串，避免 1280X720 / 2019 / x264 / 5.1 等被截断误判。
+ */
 function extractEpisodeNumber(fileName: string): number {
-  // Match patterns like "01", "02", "第01话", "EP01", "E01", etc.
-  const patterns = [
-    /第\s*(\d+)\s*[话話集]/,
-    /EP?\.?\s*(\d+)/i,
-    /#(\d+)/,
-    /\[(\d+)\]/,
-    /\((\d+)\)/,
-    /^(\d{1,3})/,
-    /[^a-zA-Z](\d{1,3})[^a-zA-Z]/,
-    /(\d{1,3})\s*$/  // trailing number
+  const baseName = fileName.replace(extname(fileName), '')
+
+  const patterns: RegExp[] = [
+    /第\s*(\d{1,3})\s*[话話集回]/g, // 第12话 / 第12集 / 第12回
+    /(?:^|[^a-z0-9])S\d{1,2}E(\d{1,3})(?![a-z0-9])/gi, // S01E12
+    /EP?\.?\s*(\d{1,3})(?:v\d+)?(?![a-z0-9])(?!\.\d)/gi, // EP12 / EP.12 / E12 / Drive15 / EP12v2
+    /#\s*(\d{1,3})(?:v\d+)?(?![a-z0-9])(?!\.\d)/g, // #12
+    /[\[\(【]\s*(\d{1,3})(?:v\d+)?\s*[\]\)】]/g, // [12] / [15v2] / (12) / 【12】
+    /^\s*(\d{1,3})(?:v\d+)?(?![a-z0-9])(?!\.\d)/g, // 01.mp4 / 01 复活.mkv / 01v2.mp4
+    /(?<![a-z0-9.])(\d{1,3})(?:v\d+)?(?![a-z0-9])(?!\.\d)/gi // 文本中独立的数字 token
   ]
 
   for (const pattern of patterns) {
-    const match = fileName.match(pattern)
-    if (match) {
+    for (const match of baseName.matchAll(pattern)) {
       const num = parseInt(match[1], 10)
-      if (num > 0 && num < 1000) {
+      if (isValidEpisodeNumber(num)) {
         return num
       }
     }
@@ -85,7 +96,8 @@ function isNumericOnly(fileName: string): boolean {
  * 返回第四段 [...] 的内容，不匹配则返回 null
  */
 function extractBracketTitle(fileName: string): string | null {
-  const match = fileName.match(/^\[[^\]]*\]\[[^\]]*\]\[\d+\]\[([^\]]+)\]/)
+  // 集数段允许带 vN 版本后缀，如 [15v2]
+  const match = fileName.match(/^\[[^\]]*\]\[[^\]]*\]\[\d+(?:v\d+)?\]\[([^\]]+)\]/)
   return match ? match[1] : null
 }
 
