@@ -1,11 +1,6 @@
 import { create } from 'zustand'
 
 interface PlayerState {
-  // Current video
-  currentVideoId: string | null
-  currentFilePath: string | null
-  setCurrentVideo: (id: string, filePath: string) => void
-
   // Playback state
   isPlaying: boolean
   setIsPlaying: (v: boolean) => void
@@ -19,16 +14,9 @@ interface PlayerState {
 
   playbackRate: number
   setPlaybackRate: (rate: number) => void
-
-  isFullscreen: boolean
-  setIsFullscreen: (v: boolean) => void
 }
 
 export const usePlayerStore = create<PlayerState>((set) => ({
-  currentVideoId: null,
-  currentFilePath: null,
-  setCurrentVideo: (id, filePath) => set({ currentVideoId: id, currentFilePath: filePath }),
-
   isPlaying: false,
   setIsPlaying: (v) => set({ isPlaying: v }),
 
@@ -40,8 +28,5 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   setVolume: (v) => set({ volume: v }),
 
   playbackRate: 1,
-  setPlaybackRate: (rate) => set({ playbackRate: rate }),
-
-  isFullscreen: false,
-  setIsFullscreen: (v) => set({ isFullscreen: v })
+  setPlaybackRate: (rate) => set({ playbackRate: rate })
 }))

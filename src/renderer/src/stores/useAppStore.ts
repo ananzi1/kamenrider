@@ -14,14 +14,6 @@ interface AppState {
   // Loading state
   isScanning: boolean
   setIsScanning: (v: boolean) => void
-
-  // Selected series filter
-  selectedSeries: string | null
-  setSelectedSeries: (name: string | null) => void
-
-  // Category filter
-  selectedCategory: string | null
-  setSelectedCategory: (cat: string | null) => void
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -33,11 +25,5 @@ export const useAppStore = create<AppState>((set) => ({
   setVideoData: (files, series) => set({ videoFiles: files, series }),
 
   isScanning: false,
-  setIsScanning: (v) => set({ isScanning: v }),
-
-  selectedSeries: null,
-  setSelectedSeries: (name) => set({ selectedSeries: name }),
-
-  selectedCategory: null,
-  setSelectedCategory: (cat) => set({ selectedCategory: cat })
+  setIsScanning: (v) => set({ isScanning: v })
 }))

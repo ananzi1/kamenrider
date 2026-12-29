@@ -5,6 +5,7 @@ import { Volume, Play, Pause, FullscreenEnter, FullscreenExit } from './Icons'
 interface Props {
   videoRef: RefObject<HTMLVideoElement | null>
   onShowChange?: (show: boolean) => void
+  isFullscreen?: boolean
 }
 
 export interface VideoControlsHandle {
@@ -28,11 +29,10 @@ function formatTime(seconds: number): string {
 }
 
 const VideoControls = forwardRef<VideoControlsHandle, Props>(function VideoControls(
-  { videoRef, onShowChange },
+  { videoRef, onShowChange, isFullscreen = false },
   ref
 ) {
-  const { isPlaying, currentTime, duration, volume, playbackRate, isFullscreen } =
-    usePlayerStore()
+  const { isPlaying, currentTime, duration, volume, playbackRate } = usePlayerStore()
 
   const onShowChangeRef = useRef(onShowChange)
   onShowChangeRef.current = onShowChange

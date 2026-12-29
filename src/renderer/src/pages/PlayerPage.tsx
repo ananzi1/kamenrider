@@ -235,7 +235,12 @@ export default function PlayerPage(): JSX.Element {
           )}
 
           <VideoPlayer key={video.filePath} ref={videoRef} filePath={video.filePath} />
-          <VideoControls ref={controlsRef} videoRef={videoRef} onShowChange={setSidebarVisible} />
+          <VideoControls
+            ref={controlsRef}
+            videoRef={videoRef}
+            isFullscreen={isFullscreen}
+            onShowChange={setSidebarVisible}
+          />
 
           {/* Fullscreen sidebar toggle + panel */}
           {isFullscreen && seriesEpisodes.length > 1 && (
