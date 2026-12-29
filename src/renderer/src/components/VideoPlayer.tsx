@@ -25,7 +25,10 @@ const VideoPlayer = forwardRef<HTMLVideoElement, Props>(function VideoPlayer(
   { filePath },
   ref
 ) {
-  const { setIsPlaying, setTime, setVolume, setPlaybackRate } = usePlayerStore()
+  const setIsPlaying = usePlayerStore((s) => s.setIsPlaying)
+  const setTime = usePlayerStore((s) => s.setTime)
+  const setVolume = usePlayerStore((s) => s.setVolume)
+  const setPlaybackRate = usePlayerStore((s) => s.setPlaybackRate)
   const fileUrl = toFileUrl(filePath)
 
   // When filePath changes, force reload the video element
@@ -48,6 +51,11 @@ const VideoPlayer = forwardRef<HTMLVideoElement, Props>(function VideoPlayer(
   useEffect(() => {
     const video = typeof ref === 'function' ? null : ref?.current
     if (!video) return
+
+    // 新的 video 元素默认 volume=1、playbackRate=1：挂载/换集时把记忆值应用上去
+    const { volume, playbackRate } = usePlayerStore.getState()
+    video.volume = volume
+    video.playbackRate = playbackRate
 
     const onPlay = () => setIsPlaying(true)
     const onPause = () => setIsPlaying(false)
