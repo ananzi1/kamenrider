@@ -29,7 +29,7 @@
 | IPC 通信 | 9 个通道：扫描、配置(读/写)、历史(单条/全部/保存)、视频路径、目录选择、封面图片 | `src/main/ipc-handlers.ts` |
 | Preload 桥梁 | 9 个 API 方法暴露 + 全局类型注入 | `src/preload/index.ts`, `src/renderer/src/env.d.ts` |
 | React 路由 | HashRouter 4 条路由 | `src/renderer/src/App.tsx` |
-| 状态管理 | useAppStore（6字段） + usePlayerStore（8字段） | `src/renderer/src/stores/` |
+| 状态管理 | useAppStore（4字段） + usePlayerStore（5字段） | `src/renderer/src/stores/` |
 | 首页 | 三态切换（空配置/无视频/系列浏览）+ Header + 目录配置弹窗 | `src/renderer/src/pages/HomePage.tsx` |
 | 目录配置 | 原生系统文件夹选择器 + 目录增删 + 保存并触发扫描 | `src/renderer/src/components/DirectoryConfig.tsx` |
 | 系列列表 | 响应式卡片网格 + 分类标签 | `src/renderer/src/components/SeriesList.tsx` |
@@ -419,8 +419,6 @@ Tailwind 指令 + 自定义滚动条 + 全局 reset
 | `videoFiles` | `VideoFile[]` | 扫描到的全部视频文件 |
 | `series` | `Series[]` | 按系列分组的数据 |
 | `isScanning` | `boolean` | 是否正在扫描 |
-| `selectedSeries` | `string \| null` | 当前选中的系列（筛选用） |
-| `selectedCategory` | `string \| null` | 当前选中的分类（筛选用） |
 
 每个字段都有对应的 setter 函数。
 
@@ -428,14 +426,13 @@ Tailwind 指令 + 自定义滚动条 + 全局 reset
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| `currentVideoId` | `string \| null` | 当前播放的视频 ID |
-| `currentFilePath` | `string \| null` | 当前播放的视频文件路径 |
 | `isPlaying` | `boolean` | 播放/暂停状态 |
 | `currentTime` | `number` | 当前播放时间（秒） |
 | `duration` | `number` | 视频总时长（秒） |
-| `volume` | `number` | 音量 (0~1) |
-| `playbackRate` | `number` | 播放倍速 |
-| `isFullscreen` | `boolean` | 全屏状态 |
+| `volume` | `number` | 音量 (0~1)，跨集保留并持久化到配置 |
+| `playbackRate` | `number` | 播放倍速，跨集保留 |
+
+每个字段都有对应的 setter 函数。全屏状态由 PlayerPage 本地 state 维护并作为 prop 传给 VideoControls，不再放入全局 store。
 
 ---
 
@@ -534,8 +531,8 @@ Tailwind 指令 + 自定义滚动条 + 全局 reset
 
 悬浮式视频控制栏，叠加在 `VideoPlayer` 之上。
 
-**Props：** `{ videoRef: RefObject<HTMLVideoElement | null>; onShowChange?: (show: boolean) => void }`  
-**Ref 暴露：** `VideoControlsHandle { wake(): void }` — 父容器调用 `wake()` 恢复控件可见并重置3秒自动隐藏计时器。`onShowChange` 回调在控件可见性变化时通知父组件（用于同步侧边栏按钮显隐）
+**Props：** `{ videoRef: RefObject<HTMLVideoElement | null>; onShowChange?: (show: boolean) => void; isFullscreen?: boolean }`  
+**Ref 暴露：** `VideoControlsHandle { wake(): void }` — 父容器调用 `wake()` 恢复控件可见并重置3秒自动隐藏计时器。`onShowChange` 回调在控件可见性变化时通知父组件（用于同步侧边栏按钮显隐）；`isFullscreen` 由 PlayerPage 传入，用于切换全屏/退出全屏图标与 aria-label
 
 **核心功能：** 
 

@@ -61,7 +61,6 @@ kamenrider/
 ├── tsconfig.node.json            # Main / Preload TS 配置
 ├── tsconfig.web.json             # Renderer TS 配置
 ├── tailwind.config.js            # Tailwind 自定义配置
-├── postcss.config.js             # PostCSS 配置
 ├── .gitignore
 ├── scripts/
 │   └── convert-rmvb.js           # RMVB → MP4 批量转码脚本
