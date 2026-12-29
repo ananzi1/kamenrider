@@ -8,7 +8,8 @@
 const COVERS: Record<string, string> = {
   '假面骑士时王': 'Zi-O_Poster.webp',
   '假面骑士W': 'W_Poster.webp',
-  '假面骑士ea': 'Ex-Aid_Poster.webp'
+  '假面骑士ea': 'Ex-Aid_Poster.webp',
+  '假面骑士Drive': 'Drive_Poster.webp'
 }
 
 /**

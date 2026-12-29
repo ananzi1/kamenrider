@@ -98,7 +98,7 @@ kamenrider/
 │   │           └── usePlayerStore.ts  # 播放状态（进度/音量/倍速/全屏）
 │   └── shared/                   # 主进程 ↔ 渲染进程 共享
 │       ├── types.ts              # 核心类型定义（7 个导出）
-│       ├── episode-titles.ts     # 剧集标题数据库（W 49话 + 时王 49话）
+│       ├── episode-titles.ts     # 剧集标题数据库（W 49话 + 时王 49话 + Drive 48话）
 │       └── series-covers.ts      # 系列封面图片映射
 └── resources/                    # 应用图标等静态资源
 ```
@@ -212,7 +212,7 @@ export const TITLES: Record<string, Record<number, string>> = {
 }
 ```
 
-添加封面图：将 `系列名_Poster.webp` 放入 `resources/covers/`，并在 `src/shared/series-covers.ts` 中注册映射。
+添加封面图：将 `系列名_Poster.webp` 放入 `resources/`，并在 `src/shared/series-covers.ts` 中注册映射。
 
 ---
 
