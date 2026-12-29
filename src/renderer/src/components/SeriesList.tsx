@@ -41,7 +41,7 @@ export default function SeriesList({ series }: Props): JSX.Element {
             key={s.name}
             onClick={() => navigate(`/series/${encodeURIComponent(s.name)}`)}
             title={s.name}
-            className="group relative overflow-hidden rounded-xl border border-white/[0.06] hover:border-primary-500/40 h-56 text-left transition-all duration-300 hover:scale-[1.02] cursor-pointer hover:shadow-glow-primary"
+            className="group relative overflow-hidden rounded-xl border border-white/[0.06] hover:border-primary-500/40 aspect-[3/4] text-left transition-all duration-300 hover:scale-[1.02] cursor-pointer hover:shadow-glow-primary"
           >
             {/* Background: cover image or solid fallback */}
             {coverUrl ? (
