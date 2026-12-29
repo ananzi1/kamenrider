@@ -75,21 +75,26 @@ export default function PlayerPage(): JSX.Element {
   // Check for existing watch history on mount (resume prompt)
   useEffect(() => {
     if (!video) return
+    let cancelled = false
     ;(async () => {
       const history = await window.electronAPI.getWatchHistory(video.filePath)
-      if (history && history.progress > 0 && !history.completed) {
-        // Only prompt if progress is more than 30 seconds
-        if (history.progress > 30 && history.duration > 0) {
-          setResumeHistory(history)
-        } else if (history.progress > 0) {
-          // Auto-resume for small progress without prompt
-          const v = videoRef.current
-          if (v) {
-            v.currentTime = history.progress
-          }
+      if (cancelled || !history || history.completed || history.progress <= 0) return
+
+      if (history.progress > 30 && history.duration > 0) {
+        // 弹窗等待选择期间先暂停，避免“从头开始”时后台已经播了一段
+        videoRef.current?.pause()
+        setResumeHistory(history)
+      } else {
+        // Auto-resume for small progress without prompt
+        const v = videoRef.current
+        if (v) {
+          v.currentTime = history.progress
         }
       }
     })()
+    return () => {
+      cancelled = true
+    }
   }, [video])
 
   // Handle resume choice
@@ -97,11 +102,17 @@ export default function PlayerPage(): JSX.Element {
     const v = videoRef.current
     if (v && resumeHistory) {
       v.currentTime = resumeHistory.progress
+      v.play().catch(() => {})
     }
     setResumeHistory(null)
   }
 
   const handleResumeNo = (): void => {
+    const v = videoRef.current
+    if (v) {
+      v.currentTime = 0
+      v.play().catch(() => {})
+    }
     setResumeHistory(null)
   }
 
