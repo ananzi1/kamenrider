@@ -12,6 +12,10 @@
 - Windows 路径中的反斜杠需转为正斜杠才能构造合法 file:// URL
 - Tailwind 的 `hoverOnlyWhenSupported` 可优雅处理触屏设备 hover 问题
 - Emoji 在不同 OS/字体下渲染不一致，应使用 SVG 图标
+- Drive 剧集标题（全48话）采用 TMDB 简体中文译名；封面取自 TMDB 官方海报（2000×3000 JPG → 居中裁 2000×2666 转 3:4，缩放 960×1280 WebP，197 KB）
+- 系列卡片设计：所有封面素材统一 3:4（W 976×1280 / 时王 746×975 / Ex-Aid 1000×1322 / Drive 960×1280），卡片用 `aspect-[3/4]` + `object-cover` 铺满背景；用户偏好这种"竖版封面铺满卡片"的观感，不接受模糊背景+contain 留边的方案
+- 实际视频目录为 `F:/BaiduNetdiskDownload/假面骑士drive`（小写），依赖 lookupTitle/getCoverFile 的大小写不敏感回退匹配 key `假面骑士Drive`
+- 用户 Drive 视频为 KRL 字幕组格式 `[KRL][Kamen Rider Drive][01][Test].mp4`，有标准标题数据后优先显示 `第X话 标题`，不再显示占位标题 "Test"
 
 ## 技术决策
 | 决策 | 理由 |

@@ -1,6 +1,6 @@
 # 假面骑士播放器 — 代码文档
 
-> 最后更新：2026-07-04
+> 最后更新：2026-12-27
 
 ---
 
@@ -23,7 +23,7 @@
 | 项目脚手架 | Electron 33 + React 18 + Vite 5 + TypeScript 5 + Tailwind 3 + Zustand 5 | `package.json`, `electron.vite.config.ts`, `tsconfig*.json`, `tailwind.config.js` |
 | 主进程框架 | 窗口创建 (1200×800)、Preload 注入、IPC 注册入口 | `src/main/index.ts` |
 | 类型定义 | 7 个导出（2 常量 + 1 联合类型 + 4 interface） | `src/shared/types.ts` |
-| 剧集标题库 | 假面骑士W 全49话 + 假面骑士时王 全49话 + `lookupTitle`/`hasSeriesTitles` 查询函数（大小写不敏感） | `src/shared/episode-titles.ts` |
+| 剧集标题库 | 假面骑士W 全49话 + 假面骑士时王 全49话 + 假面骑士Drive 全48话 + `lookupTitle`/`hasSeriesTitles` 查询函数（大小写不敏感） | `src/shared/episode-titles.ts` |
 | 视频扫描器 | 递归扫描 → 目录结构解析系列/分类/集数 → 纯数字文件名自动补全标题 | `src/main/scanner.ts` |
 | JSON 存储 | 配置持久化 + 观看历史增删改查 | `src/main/storage.ts` |
 | IPC 通信 | 9 个通道：扫描、配置(读/写)、历史(单条/全部/保存)、视频路径、目录选择、封面图片 | `src/main/ipc-handlers.ts` |
@@ -54,6 +54,8 @@
 | "上次看到"剧集标记 | 进入系列详情页时自动查询观看历史，高亮标记该系列最近播放的剧集（主色左边框 + 编号/标题着色 + "上次"标签）。SeriesPage 通过 `getAllWatchHistory` 过滤查找并传给 EpisodeList | SeriesPage, EpisodeList |
 | RMVB 转码脚本 | 新增 `scripts/convert-rmvb.js` + `npm run convert <目录>` 命令，递归扫描目录中所有 `.rmvb` 文件 → ffmpeg 批量转 H.264 MP4，解决 Chromium 不支持 RealMedia 解码的兼容问题 | scripts/convert-rmvb.js |
 | UI/UX 规范化 | 全应用 emoji 替换为 SVG 图标（新增 `Icons.tsx`）、添加 aria-label、全局 focus-visible 焦点环、尊重 prefers-reduced-motion、修复文字对比度、补全 cursor-pointer | Icons.tsx, main.css, tailwind.config.js, HomePage/PlayerPage/SeriesPage/HistoryPage/VideoControls/DirectoryConfig/SeriesList |
+| Drive 系列数据 | 新增 `假面骑士Drive` 剧集标题（全48话，TMDB 简体中文译名）+ 封面图 `Drive_Poster.webp`（854×1280 WebP）+ `COVERS` 映射（key 大小写不敏感，匹配目录 `假面骑士drive`） | episode-titles.ts, series-covers.ts, resources/Drive_Poster.webp |
+| Bug修复：封面被裁切 | 卡片由固定高度 `h-56`（接近正方形）改为竖版海报比例 `aspect-[3/4]`，封面恢复单层 `object-cover` 铺满卡片背景（与之前时王观感一致）；Drive 封面素材同步由 2:3 居中裁为 3:4（960×1280 WebP，与原图相比仅裁掉上下各约 5.5%） | SeriesList.tsx, resources/Drive_Poster.webp |
 
 ### 进行中 🔧
 
@@ -160,7 +162,7 @@ WatchHistory → storage.saveProgress() → JSON 文件
 | 导出 | 类型 | 说明 |
 |------|------|------|
 | `SeriesTitles` | interface | `{ [系列名]: { [集数]: "标题" } }` |
-| `TITLES` | `SeriesTitles` | 标题数据（默认导出），当前收录 **假面骑士W 全49话** + **假面骑士时王 全49话** |
+| `TITLES` | `SeriesTitles` | 标题数据（默认导出），当前收录 **假面骑士W 全49话** + **假面骑士时王 全49话** + **假面骑士Drive 全48话** |
 | `lookupTitle(seriesName, episodeNumber)` | 函数 → `string \| null` | 查询指定系列的指定集数标题，未找到返回 `null`。**大小写不敏感**：精确匹配失败后，忽略大小写回退查找 |
 | `hasSeriesTitles(seriesName)` | 函数 → `boolean` | 判断是否有某系列的标题数据。**大小写不敏感** |
 
@@ -178,7 +180,7 @@ const TITLES: SeriesTitles = {
 
 | 导出 | 类型 | 说明 |
 |------|------|------|
-| `COVERS` | `Record<string, string>` | 系列名 → 封面图片文件名映射（默认导出），当前收录 **假面骑士W** + **假面骑士时王** |
+| `COVERS` | `Record<string, string>` | 系列名 → 封面图片文件名映射（默认导出），当前收录 **假面骑士W** + **假面骑士时王** + **假面骑士ea** + **假面骑士Drive** |
 | `getCoverFile(seriesName)` | 函数 → `string \| null` | 查询指定系列的封面图片文件名。**大小写不敏感** |
 | `hasCover(seriesName)` | 函数 → `boolean` | 判断是否有某系列的封面图片 |
 
@@ -484,7 +486,8 @@ Tailwind 指令 + 自定义滚动条 + 全局 reset
 - 结果存入 `coverUrls` Map（`Map<string, string | null>`）
 
 **卡片渲染：**
-- 有封面：展示封面图片（`object-cover` 填充）+ 底部渐变遮罩（`from-black/90 via-black/60 to-transparent`）+ 文字叠加
+- 卡片为竖版海报比例 `aspect-[3/4]`（与封面素材 3:4 一致）
+- 有封面：封面图 `object-cover` 铺满整张卡片作为背景 + 底部渐变遮罩（`from-black/90 via-black/60 to-transparent`）+ 文字叠加
 - 无封面：纯色 `bg-gray-900` 背景 + 文字，降级体验一致
 - 卡片按钮 `cursor-pointer` + hover 微动效 `scale-[1.02]`
 - 空数组时显示"暂无系列"提示（文字对比度已修正为 `text-gray-400`）

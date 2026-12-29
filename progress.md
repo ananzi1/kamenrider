@@ -1,5 +1,33 @@
 # 进度日志
 
+## 会话：2026-12-27
+
+### Drive 系列数据（封面 + 剧集标题）
+- **状态：** complete
+- 执行的操作：
+  - 新增 `resources/Drive_Poster.webp`（TMDB 官方海报，2000×3000 JPG → ffmpeg 缩放 854×1280、libwebp quality 82，194 KB）
+  - `series-covers.ts` 新增 `'假面骑士Drive': 'Drive_Poster.webp'`（匹配实际目录 `假面骑士drive`，大小写不敏感）
+  - `episode-titles.ts` 新增 `'假面骑士Drive'` 全 48 话标题（TMDB 简体中文译名）+ 更新数据来源注释
+  - 同步文档：README.md（标题库话数 / 封面路径修正为 `resources/`）、CODE_DOC.md（进度表/TITLES/COVERS/日期）、task_plan.md（阶段2/阶段6）、findings.md
+  - 清理临时目录 `.tmp-drive/`
+- 创建/修改的文件：
+  - 新增：`resources/Drive_Poster.webp`
+  - 修改：`src/shared/episode-titles.ts`, `src/shared/series-covers.ts`
+  - 修改：`README.md`, `CODE_DOC.md`, `task_plan.md`, `findings.md`, `progress.md`
+
+### Bug修复：系列卡片封面被裁切
+- **状态：** complete
+- 原因：卡片为固定高度 `h-56`（接近正方形），封面 `object-cover` 会被裁切；Drive 封面为 2:3（854×1280）比 W/时王的 3:4 更瘦长，上下裁切最严重
+- 过程：先尝试"双层模糊背景 + object-contain 完整显示"，用户反馈还是竖版背景好、要和之前时王一样 → 改为竖版卡片方案
+- 最终修复：
+  - `SeriesList.tsx` 卡片 `h-56` → `aspect-[3/4]`，封面恢复单层 `object-cover` 铺满卡片背景
+  - `resources/Drive_Poster.webp` 从 TMDB 原图（2000×3000）居中裁为 3:4（2000×2666 → 960×1280 WebP），与 W/时王/Ex-Aid 素材比例统一
+- 同步文档：`CODE_DOC.md`（10.2 SeriesList 卡片渲染 + 开发进度表）
+- 创建/修改的文件：`SeriesList.tsx`, `resources/Drive_Poster.webp`, `CODE_DOC.md`
+
+### 待定
+- Drive 剧场版/外传等非 TV 正片资源暂无标题数据（目前仅 TV 正片 1–48 话）
+
 ## 会话：2026-07-04
 
 ### 阶段 5：UI/UX 规范化
