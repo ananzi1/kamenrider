@@ -34,9 +34,9 @@ export default function DirectoryConfig({ open, onClose }: Props): JSX.Element |
     setVideoDirectories(dirs)
     await window.electronAPI.setConfig('videoDirectories', dirs)
 
-    // Trigger scan
+    // Trigger scan (force: 用户主动点击「保存并扫描」，跳过缓存)
     setIsScanning(true)
-    const result = await window.electronAPI.scanVideos()
+    const result = await window.electronAPI.scanVideos(undefined, true)
     setVideoData(result.files, result.series)
     setIsScanning(false)
 

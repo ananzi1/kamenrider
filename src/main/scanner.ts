@@ -1,4 +1,5 @@
-import { readdirSync, statSync } from 'fs'
+import { readdir, stat } from 'fs/promises'
+import type { Dirent } from 'fs'
 import { join, basename, extname } from 'path'
 import { createHash } from 'crypto'
 import type { VideoFile, Series, SeriesCategory } from '../shared/types'
@@ -114,125 +115,210 @@ function buildEpisodeTitle(
   return fileName.replace(extname(fileName), '')
 }
 
-function scanDirectory(dir: string): VideoFile[] {
-  const results: VideoFile[] = []
-  const stack: string[] = [dir]
+interface FileCandidate {
+  fullPath: string
+  fileName: string
+  parentDir: string
+  fileSize: number
+}
+
+/**
+ * 异步遍历目录，收集所有视频文件候选（不阻塞主进程）
+ */
+async function collectVideoFiles(rootDir: string): Promise<FileCandidate[]> {
+  const candidates: FileCandidate[] = []
+  const stack: string[] = [rootDir]
 
   while (stack.length > 0) {
     const current = stack.pop()!
-    let entries: string[]
+    let entries: Dirent[]
 
     try {
-      entries = readdirSync(current)
+      entries = await readdir(current, { withFileTypes: true })
     } catch {
       continue // skip unreadable directories
     }
 
-    for (const entry of entries) {
-      const fullPath = join(current, entry)
-      let stat
+    // 同一目录下的条目并发处理（符号链接 / 文件大小需要 stat）
+    const perEntry = await Promise.all(
+      entries.map(async (entry): Promise<{ subDir?: string; candidate?: FileCandidate } | null> => {
+        const fullPath = join(current, entry.name)
 
-      try {
-        stat = statSync(fullPath)
-      } catch {
-        continue
-      }
-
-      if (stat.isDirectory()) {
-        stack.push(fullPath)
-      } else if (stat.isFile() && isVideoFile(entry)) {
-        const relativePath = fullPath // We'll use full path for now
-        const parentDir = basename(current) // immediate parent dir name
-        const grandParentDir = basename(join(current, '..')) // series name candidate
-        const fileName = entry
-
-        // Determine series name and category from directory structure
-        // Structure: SeriesName/Category/episode.mp4  OR  SeriesName/episode.mp4
-        let seriesName = ''
-        let category: SeriesCategory = 'TV正片'
-
-        // Check if parent dir matches a category
-        const parentCategory = detectCategory(parentDir)
-        if (parentCategory !== 'TV正片' || SERIES_CATEGORIES.includes(parentDir as SeriesCategory)) {
-          // Parent is a category folder, grandparent is series name
-          category = parentCategory
-          seriesName = grandParentDir
-        } else {
-          // Parent is series name, no category subfolder
-          seriesName = parentDir
+        if (entry.isDirectory()) {
+          return { subDir: fullPath }
+        }
+        // 普通文件且不是视频：直接跳过，省掉一次 stat
+        if (entry.isFile() && !isVideoFile(entry.name)) {
+          return null
         }
 
-        // If seriesName is empty or looks like root, use grandparent
-        if (!seriesName || seriesName === basename(dir)) {
-          seriesName = grandParentDir
+        let fileSize: number
+        try {
+          const info = await stat(fullPath)
+          if (info.isDirectory()) return { subDir: fullPath }
+          if (!info.isFile() || !isVideoFile(entry.name)) return null
+          fileSize = info.size
+        } catch {
+          return null
         }
 
-        const episodeNumber = extractEpisodeNumber(fileName)
-        const episodeTitle = buildEpisodeTitle(fileName, seriesName, episodeNumber)
+        return {
+          candidate: {
+            fullPath,
+            fileName: entry.name,
+            parentDir: current,
+            fileSize
+          }
+        }
+      })
+    )
 
-        results.push({
-          id: createHash('md5').update(fullPath).digest('hex').substring(0, 12),
-          filePath: fullPath,
-          fileName,
-          seriesName,
-          category,
-          episodeNumber,
-          episodeTitle,
-          fileSize: stat.size
-        })
+    for (const item of perEntry) {
+      if (!item) continue
+      if (item.subDir) {
+        stack.push(item.subDir)
+      } else if (item.candidate) {
+        candidates.push(item.candidate)
       }
     }
   }
 
-  return results
+  return candidates
 }
 
-export function scanVideos(directories: string[]): { files: VideoFile[]; series: Series[] } {
-  const allFiles: VideoFile[] = []
+function toVideoFile(candidate: FileCandidate, rootDir: string): VideoFile {
+  const { fullPath, fileName, parentDir, fileSize } = candidate
+  const parentDirName = basename(parentDir) // immediate parent dir name
+  const grandParentDir = basename(join(parentDir, '..')) // series name candidate
 
-  for (const dir of directories) {
-    const files = scanDirectory(dir)
-    allFiles.push(...files)
+  // Determine series name and category from directory structure
+  // Structure: SeriesName/Category/episode.mp4  OR  SeriesName/episode.mp4
+  let seriesName = ''
+  let category: SeriesCategory = 'TV正片'
+
+  // Check if parent dir matches a category
+  const parentCategory = detectCategory(parentDirName)
+  if (parentCategory !== 'TV正片' || SERIES_CATEGORIES.includes(parentDirName as SeriesCategory)) {
+    // Parent is a category folder, grandparent is series name
+    category = parentCategory
+    seriesName = grandParentDir
+  } else {
+    // Parent is series name, no category subfolder
+    seriesName = parentDirName
   }
 
-  // Sort files: by series name, then by episode number
-  allFiles.sort((a, b) => {
-    if (a.seriesName !== b.seriesName) {
-      return a.seriesName.localeCompare(b.seriesName, 'zh')
-    }
-    if (a.category !== b.category) {
-      return a.category.localeCompare(b.category, 'zh')
-    }
-    return a.episodeNumber - b.episodeNumber
-  })
-
-  // Group into series
-  const seriesMap = new Map<string, Map<string, VideoFile[]>>()
-
-  for (const file of allFiles) {
-    if (!seriesMap.has(file.seriesName)) {
-      seriesMap.set(file.seriesName, new Map())
-    }
-    const catMap = seriesMap.get(file.seriesName)!
-    if (!catMap.has(file.category)) {
-      catMap.set(file.category, [])
-    }
-    catMap.get(file.category)!.push(file)
+  // If seriesName is empty or looks like root, use grandparent
+  if (!seriesName || seriesName === basename(rootDir)) {
+    seriesName = grandParentDir
   }
 
-  const series: Series[] = []
-  for (const [name, catMap] of seriesMap) {
-    series.push({
-      name,
-      categories: Array.from(catMap.entries()).map(([category, episodes]) => ({
-        category,
-        episodes
-      }))
+  const episodeNumber = extractEpisodeNumber(fileName)
+  const episodeTitle = buildEpisodeTitle(fileName, seriesName, episodeNumber)
+
+  return {
+    id: createHash('md5').update(fullPath).digest('hex').substring(0, 12),
+    filePath: fullPath,
+    fileName,
+    seriesName,
+    category,
+    episodeNumber,
+    episodeTitle,
+    fileSize
+  }
+}
+
+async function scanDirectory(rootDir: string): Promise<VideoFile[]> {
+  const candidates = await collectVideoFiles(rootDir)
+  return candidates.map((c) => toVideoFile(c, rootDir))
+}
+
+export interface ScanResult {
+  files: VideoFile[]
+  series: Series[]
+}
+
+// 结果缓存：短时间内重复进入首页不必重扫磁盘；目录列表变化时 key 自动失配
+const SCAN_CACHE_TTL_MS = 60_000
+let scanCache: { key: string; timestamp: number; result: ScanResult } | null = null
+const scanInFlight = new Map<string, Promise<ScanResult>>()
+
+export async function scanVideos(
+  directories: string[],
+  options: { force?: boolean } = {}
+): Promise<ScanResult> {
+  const key = JSON.stringify([...directories].sort())
+  const now = Date.now()
+
+  if (
+    !options.force &&
+    scanCache &&
+    scanCache.key === key &&
+    now - scanCache.timestamp < SCAN_CACHE_TTL_MS
+  ) {
+    return scanCache.result
+  }
+
+  const running = scanInFlight.get(key)
+  if (running) {
+    return running
+  }
+
+  const task = (async (): Promise<ScanResult> => {
+    const allFiles: VideoFile[] = []
+
+    for (const dir of directories) {
+      const files = await scanDirectory(dir)
+      allFiles.push(...files)
+    }
+
+    // Sort files: by series name, then by episode number
+    allFiles.sort((a, b) => {
+      if (a.seriesName !== b.seriesName) {
+        return a.seriesName.localeCompare(b.seriesName, 'zh')
+      }
+      if (a.category !== b.category) {
+        return a.category.localeCompare(b.category, 'zh')
+      }
+      return a.episodeNumber - b.episodeNumber
     })
+
+    // Group into series
+    const seriesMap = new Map<string, Map<SeriesCategory, VideoFile[]>>()
+
+    for (const file of allFiles) {
+      if (!seriesMap.has(file.seriesName)) {
+        seriesMap.set(file.seriesName, new Map())
+      }
+      const catMap = seriesMap.get(file.seriesName)!
+      if (!catMap.has(file.category)) {
+        catMap.set(file.category, [])
+      }
+      catMap.get(file.category)!.push(file)
+    }
+
+    const series: Series[] = []
+    for (const [name, catMap] of seriesMap) {
+      series.push({
+        name,
+        categories: Array.from(catMap.entries()).map(([category, episodes]) => ({
+          category,
+          episodes
+        }))
+      })
+    }
+
+    // Sort series by name
+    series.sort((a, b) => a.name.localeCompare(b.name, 'zh'))
+
+    return { files: allFiles, series }
+  })()
+
+  scanInFlight.set(key, task)
+  try {
+    const result = await task
+    scanCache = { key, timestamp: Date.now(), result }
+    return result
+  } finally {
+    scanInFlight.delete(key)
   }
-
-  // Sort series by name
-  series.sort((a, b) => a.name.localeCompare(b.name, 'zh'))
-
-  return { files: allFiles, series }
 }

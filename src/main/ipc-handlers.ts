@@ -9,14 +9,14 @@ import type { AppConfig } from '../shared/types'
 export function registerIpcHandlers(): void {
   // --- Scanner ---
 
-  ipcMain.handle('scan-videos', async (_event, directory?: string) => {
+  ipcMain.handle('scan-videos', async (_event, directory?: string, force?: boolean) => {
     const config = getConfig()
     const dirs = directory ? [directory, ...config.videoDirectories] : config.videoDirectories
 
     if (dirs.length === 0) return { files: [], series: [] }
 
     const uniqueDirs = [...new Set(dirs.filter(Boolean))]
-    const result = scanVideos(uniqueDirs)
+    const result = await scanVideos(uniqueDirs, { force: force === true })
     return result
   })
 

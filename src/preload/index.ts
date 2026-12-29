@@ -4,7 +4,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 // the ipcRenderer without exposing the entire object
 const api = {
   // Scanner
-  scanVideos: (directory?: string) => ipcRenderer.invoke('scan-videos', directory),
+  scanVideos: (directory?: string, force?: boolean) =>
+    ipcRenderer.invoke('scan-videos', directory, force),
   getConfig: () => ipcRenderer.invoke('get-config'),
   setConfig: (key: string, value: unknown) => ipcRenderer.invoke('set-config', key, value),
 
