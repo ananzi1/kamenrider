@@ -1,7 +1,6 @@
 import { useRef, useMemo, useEffect, useState, useCallback } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useAppStore } from '../stores/useAppStore'
-import { usePlayerStore } from '../stores/usePlayerStore'
 import VideoPlayer from '../components/VideoPlayer'
 import VideoControls, { type VideoControlsHandle } from '../components/VideoControls'
 import { Film, ChevronLeft, X } from '../components/Icons'
@@ -18,7 +17,6 @@ export default function PlayerPage(): JSX.Element {
   const { videoId } = useParams<{ videoId: string }>()
   const navigate = useNavigate()
   const { videoFiles, series } = useAppStore()
-  const { currentTime, duration } = usePlayerStore()
   const videoRef = useRef<HTMLVideoElement>(null)
   const controlsRef = useRef<VideoControlsHandle>(null)
 
