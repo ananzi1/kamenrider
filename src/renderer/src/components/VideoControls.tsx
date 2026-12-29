@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useImperativeHandle, forwardRef, type RefObject } from 'react'
+import { useState, useEffect, useCallback, useRef, useImperativeHandle, forwardRef, type RefObject, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { usePlayerStore } from '../stores/usePlayerStore'
 import { Volume, Play, Pause, FullscreenEnter, FullscreenExit } from './Icons'
 
@@ -16,6 +16,9 @@ const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
 // Skip intro seconds
 const SKIP_SECONDS = 75
+
+// Arrow keys step on the focused seek bar (same as global shortcuts)
+const KEY_SEEK_SECONDS = 5
 
 function formatTime(seconds: number): string {
   if (!isFinite(seconds) || seconds < 0) return '0:00'
@@ -151,6 +154,24 @@ const VideoControls = forwardRef<VideoControlsHandle, Props>(function VideoContr
 
   const handleSeekChange = (value: number): void => {
     setSeekValue(value)
+    // 键盘等非拖拽场景没有 mouseDown/mouseUp 起止事件：改值即生效
+    if (!seeking) {
+      video.currentTime = value
+    }
+  }
+
+  // 进度条聚焦时，左右方向键按固定步长跳转（与全局快捷键一致）
+  const handleSeekKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>): void => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      video.currentTime = Math.max(0, video.currentTime - KEY_SEEK_SECONDS)
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      video.currentTime = Math.min(
+        video.duration || Infinity,
+        video.currentTime + KEY_SEEK_SECONDS
+      )
+    }
   }
 
   const handleSeekEnd = (): void => {
@@ -208,11 +229,13 @@ const VideoControls = forwardRef<VideoControlsHandle, Props>(function VideoContr
         <div className="mb-3 px-0.5">
           <input
             type="range"
+            aria-label="播放进度"
             min={0}
             max={displayDuration || 1}
             step={0.1}
             value={displayTime}
             onChange={(e) => handleSeekChange(parseFloat(e.target.value))}
+            onKeyDown={handleSeekKeyDown}
             onMouseDown={handleSeekStart}
             onTouchStart={handleSeekStart}
             onMouseUp={handleSeekEnd}
