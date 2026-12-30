@@ -21,6 +21,19 @@ const MIME_TYPES: Record<string, string> = {
   '.jpeg': 'image/jpeg'
 }
 
+/**
+ * 仅本应用的本地渲染进程会加载 media://（且已禁止打开远程页面 / 导航），
+ * 放开 ACAO 是为了让 renderer 侧 fetch 也能读到明确的 200/206/403 状态
+ * （Chromium 新版对自定义协议的 fetch 会做 CORS 校验）。
+ */
+const CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*'
+}
+
+function errorResponse(status: number, message: string, extra: Record<string, string> = {}): Response {
+  return new Response(message, { status, headers: { ...CORS_HEADERS, ...extra } })
+}
+
 function mimeTypeOf(filePath: string): string {
   return MIME_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream'
 }
@@ -55,6 +68,7 @@ export function registerMediaScheme(): void {
         standard: true,
         secure: true,
         supportFetchAPI: true,
+        corsEnabled: true,
         stream: true
       }
     }
@@ -69,19 +83,19 @@ export function registerMediaProtocol(): void {
   protocol.handle('media', async (request) => {
     const filePath = mediaUrlToFilePath(request.url)
     if (!filePath) {
-      return new Response('Bad request', { status: 400 })
+      return errorResponse(400, 'Bad request')
     }
     if (!isAllowedPath(filePath)) {
-      return new Response('Forbidden', { status: 403 })
+      return errorResponse(403, 'Forbidden')
     }
 
     let size: number
     try {
       const info = await fs.stat(filePath)
-      if (!info.isFile()) return new Response('Not found', { status: 404 })
+      if (!info.isFile()) return errorResponse(404, 'Not found')
       size = info.size
     } catch {
-      return new Response('Not found', { status: 404 })
+      return errorResponse(404, 'Not found')
     }
 
     const mime = mimeTypeOf(filePath)
@@ -92,6 +106,7 @@ export function registerMediaProtocol(): void {
       return new Response(toWebStream(filePath), {
         status: 200,
         headers: {
+          ...CORS_HEADERS,
           'Content-Type': mime,
           'Content-Length': String(size),
           'Accept-Ranges': 'bytes'
@@ -102,10 +117,7 @@ export function registerMediaProtocol(): void {
     // 有 Range：解析 bytes=start-end / bytes=start- / bytes=-suffix
     const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim())
     if (!match || (match[1] === '' && match[2] === '')) {
-      return new Response(null, {
-        status: 416,
-        headers: { 'Content-Range': `bytes */${size}` }
-      })
+      return errorResponse(416, '', { 'Content-Range': `bytes */${size}` })
     }
 
     let start: number
@@ -120,15 +132,13 @@ export function registerMediaProtocol(): void {
     }
 
     if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= size) {
-      return new Response(null, {
-        status: 416,
-        headers: { 'Content-Range': `bytes */${size}` }
-      })
+      return errorResponse(416, '', { 'Content-Range': `bytes */${size}` })
     }
 
     return new Response(toWebStream(filePath, { start, end }), {
       status: 206,
       headers: {
+        ...CORS_HEADERS,
         'Content-Type': mime,
         'Content-Length': String(end - start + 1),
         'Content-Range': `bytes ${start}-${end}/${size}`,
