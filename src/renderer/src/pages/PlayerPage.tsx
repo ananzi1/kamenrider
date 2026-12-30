@@ -122,7 +122,8 @@ export default function PlayerPage(): JSX.Element {
 
     const interval = setInterval(() => {
       const v = videoRef.current
-      if (!v || !v.duration || !isFinite(v.duration)) return
+      // 暂停时不写入：避免停在播放页时每 5 秒重写一次 history.json 并刷新 lastWatchedAt
+      if (!v || v.paused || !v.duration || !isFinite(v.duration)) return
 
       const completed = v.duration - v.currentTime < 60 // within 1 minute of end = completed
 
@@ -239,6 +240,7 @@ export default function PlayerPage(): JSX.Element {
             ref={controlsRef}
             videoRef={videoRef}
             isFullscreen={isFullscreen}
+            shortcutsEnabled={!resumeHistory}
             onShowChange={setSidebarVisible}
           />
 

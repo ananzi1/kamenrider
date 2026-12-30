@@ -6,6 +6,8 @@ interface Props {
   videoRef: RefObject<HTMLVideoElement | null>
   onShowChange?: (show: boolean) => void
   isFullscreen?: boolean
+  /** 为 false 时忽略全局快捷键（例如续播确认弹窗打开期间） */
+  shortcutsEnabled?: boolean
 }
 
 export interface VideoControlsHandle {
@@ -29,7 +31,7 @@ function formatTime(seconds: number): string {
 }
 
 const VideoControls = forwardRef<VideoControlsHandle, Props>(function VideoControls(
-  { videoRef, onShowChange, isFullscreen = false },
+  { videoRef, onShowChange, isFullscreen = false, shortcutsEnabled = true },
   ref
 ) {
   const { isPlaying, currentTime, duration, volume, playbackRate } = usePlayerStore()
@@ -85,6 +87,7 @@ const VideoControls = forwardRef<VideoControlsHandle, Props>(function VideoContr
   // Keyboard shortcuts
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
+      if (!shortcutsEnabled) return
       const v = video
       if (!v) return
 
@@ -139,7 +142,7 @@ const VideoControls = forwardRef<VideoControlsHandle, Props>(function VideoContr
 
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [video])
+  }, [video, shortcutsEnabled])
 
   if (!video) return <></>
 
@@ -322,7 +325,7 @@ const VideoControls = forwardRef<VideoControlsHandle, Props>(function VideoContr
                   <button
                     key={rate}
                     onClick={() => handleRateChange(rate)}
-                    className={`block w-full text-left px-4 py-1.5 text-xs hover:bg-white/8 transition-colors ${
+                    className={`block w-full text-left px-4 py-1.5 text-xs hover:bg-white/[0.08] transition-colors ${
                       playbackRate === rate ? 'text-primary-400 font-medium' : 'text-gray-300'
                     }`}
                   >
