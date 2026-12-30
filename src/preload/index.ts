@@ -21,9 +21,6 @@ const api = {
   }) => ipcRenderer.invoke('save-watch-progress', data),
   getAllWatchHistory: () => ipcRenderer.invoke('get-all-watch-history'),
 
-  // Video file - get local file path for src attribute
-  getVideoPath: (relativePath: string) => ipcRenderer.invoke('get-video-path', relativePath),
-
   // Cover image
   getCoverUrl: (seriesName: string) => ipcRenderer.invoke('get-cover-url', seriesName),
 

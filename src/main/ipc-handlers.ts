@@ -4,6 +4,7 @@ import { existsSync } from 'fs'
 import { scanVideos } from './scanner'
 import { getConfig, setConfig, getHistory, getAllHistory, saveProgress } from './storage'
 import { getCoverFile } from '../shared/series-covers'
+import { toMediaUrl } from '../shared/media-url'
 import type { AppConfig } from '../shared/types'
 
 export function registerIpcHandlers(): void {
@@ -45,12 +46,6 @@ export function registerIpcHandlers(): void {
     saveProgress(data)
   })
 
-  // --- Video Path (for src attribute) ---
-  // Returns the absolute file path so renderer can load local files
-  ipcMain.handle('get-video-path', async (_event, filePath: string) => {
-    return filePath
-  })
-
   // --- Directory Picker ---
 
   ipcMain.handle('select-directory', async () => {
@@ -73,12 +68,7 @@ export function registerIpcHandlers(): void {
 
     if (!existsSync(coverPath)) return null
 
-    // Convert to file:// URL (same logic as VideoPlayer's toFileUrl)
-    const normalized = coverPath.replace(/\\/g, '/')
-    const encoded = normalized
-      .split('/')
-      .map((part) => encodeURIComponent(part))
-      .join('/')
-    return `file:///${encoded}`
+    // 渲染进程通过自定义 media:// 协议加载本地封面（不再需要关闭 webSecurity）
+    return toMediaUrl(coverPath)
   })
 }

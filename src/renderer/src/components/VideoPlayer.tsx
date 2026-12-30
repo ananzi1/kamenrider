@@ -1,24 +1,9 @@
 import { forwardRef, useEffect, useCallback } from 'react'
 import { usePlayerStore } from '../stores/usePlayerStore'
+import { toMediaUrl } from '../../../shared/media-url'
 
 interface Props {
   filePath: string
-}
-
-/**
- * Convert a Windows file path to a valid file:// URL that Chromium can load.
- * D:\videos\01.mp4 → file:///D:/videos/01.mp4
- * /home/user/videos/01.mp4 → file:///home/user/videos/01.mp4
- */
-function toFileUrl(filePath: string): string {
-  // Replace backslashes with forward slashes, then encodeURI to handle special chars
-  const normalized = filePath.replace(/\\/g, '/')
-  // encodeURI preserves : / and other URL-significant chars
-  const encoded = normalized
-    .split('/')
-    .map((part) => encodeURIComponent(part))
-    .join('/')
-  return `file:///${encoded}`
 }
 
 const VideoPlayer = forwardRef<HTMLVideoElement, Props>(function VideoPlayer(
@@ -29,7 +14,7 @@ const VideoPlayer = forwardRef<HTMLVideoElement, Props>(function VideoPlayer(
   const setTime = usePlayerStore((s) => s.setTime)
   const setVolume = usePlayerStore((s) => s.setVolume)
   const setPlaybackRate = usePlayerStore((s) => s.setPlaybackRate)
-  const fileUrl = toFileUrl(filePath)
+  const fileUrl = toMediaUrl(filePath)
 
   // When filePath changes, force reload the video element
   const setRef = useCallback(
