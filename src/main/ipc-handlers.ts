@@ -62,8 +62,9 @@ export function registerIpcHandlers(): void {
     const coverFile = getCoverFile(seriesName)
     if (!coverFile) return null
 
+    // 打包后 resources/ 位于 app.asar 内，用 app.getAppPath() 才能定位到
     const coverPath = app.isPackaged
-      ? join(process.resourcesPath, coverFile)
+      ? join(app.getAppPath(), 'resources', coverFile)
       : join(__dirname, '../../resources', coverFile)
 
     if (!existsSync(coverPath)) return null
