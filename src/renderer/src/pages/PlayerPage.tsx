@@ -19,6 +19,20 @@ export default function PlayerPage(): JSX.Element {
   const { videoFiles, series } = useAppStore()
   const videoRef = useRef<HTMLVideoElement>(null)
   const controlsRef = useRef<VideoControlsHandle>(null)
+  // 用户是否已在当前视频上操作过（点击/按键），用于避免异步续播覆盖用户主动 seek
+  const userInteractedRef = useRef(false)
+
+  useEffect(() => {
+    const markInteracted = (): void => {
+      userInteractedRef.current = true
+    }
+    window.addEventListener('pointerdown', markInteracted, true)
+    window.addEventListener('keydown', markInteracted, true)
+    return () => {
+      window.removeEventListener('pointerdown', markInteracted, true)
+      window.removeEventListener('keydown', markInteracted, true)
+    }
+  }, [])
 
   // Resume dialog state
   const [resumeHistory, setResumeHistory] = useState<WatchHistory | null>(null)
@@ -75,10 +89,12 @@ export default function PlayerPage(): JSX.Element {
   // Check for existing watch history on mount (resume prompt)
   useEffect(() => {
     if (!video) return
+    userInteractedRef.current = false
     let cancelled = false
     ;(async () => {
       const history = await window.electronAPI.getWatchHistory(video.filePath)
-      if (cancelled || !history || history.completed || history.progress <= 0) return
+      if (cancelled || userInteractedRef.current || !history || history.completed || history.progress <= 0)
+        return
 
       if (history.progress > 30 && history.duration > 0) {
         // 弹窗等待选择期间先暂停，避免“从头开始”时后台已经播了一段
