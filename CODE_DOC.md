@@ -58,6 +58,7 @@
 | Bug修复：封面被裁切 | 卡片由固定高度 `h-56`（接近正方形）改为竖版海报比例 `aspect-[3/4]`，封面恢复单层 `object-cover` 铺满卡片背景（与之前时王观感一致）；Drive 封面素材同步由 2:3 居中裁为 3:4（960×1280 WebP，与原图相比仅裁掉上下各约 5.5%） | SeriesList.tsx, resources/Drive_Poster.webp |
 | 安全加固：media:// 协议 + 单实例 | 移除 `webSecurity:false` 与 `sandbox:false`，改为自定义 `media://` 协议按需流式读取本地视频/封面（支持 Range 206），并限制仅可读取已配置视频目录与 resources 目录；新增单实例锁，重复启动只聚焦已有窗口；删除未使用的 `get-video-path` IPC/Preload 方法 | index.ts, media-protocol.ts, media-url.ts, ipc-handlers.ts, preload, VideoPlayer.tsx |
 | 体验与工程细节修复 | ① 暂停时不再每 5 秒写历史，续播弹窗期间禁用全局快捷键；② 修复无封面降级渐变与倍速菜单的无效 Tailwind 类；③ 切换系列重置分类标签；④ 新增 `resources/icon.ico` 并设置窗口图标与深色背景 `#030712`；⑤ preload 全部 API 显式返回类型 + `ScanResult`，消除全部 6 处 TS 错误；⑥ 升级 Electron 28 → 45（Chromium 156 / Node 24），media 协议补 `corsEnabled` + ACAO 头以适配新版自定义协议 fetch 的 CORS 校验；⑦ 修复打包后封面路径（resources 位于 app.asar 内，改用 `app.getAppPath()`），重打 `dist-electron/win-unpacked` | PlayerPage/VideoControls/SeriesList/SeriesPage/preload/storage/types/media-protocol/ipc-handlers/index.ts, resources/icon.ico, package.json |
+| Bug修复：进度条点击快进后弹回 | 点击进度条 seek 后偶尔"弹过去一下再弹回来"。根因：`handleSeekEnd` 提交 seek 后立即 `setSeeking(false)`，受控 `<input range>` 在 `timeupdate` 未更新 store 前先用旧 `currentTime` 渲染，浏览器触发带回退旧值的 `change`，`onChange` 在非拖拽态又把旧值写回 `video.currentTime`；另 Chromium 原生 range 上 `setPointerCapture` 会立刻 `lostpointercapture`，拖出控件后收不到松手事件。修复：① `seekTo` 提交时乐观同步 store（`setTime`）；② 拖拽权威值用 `seekingRef`/`seekValueRef`，提交后短暂忽略紧随的原生 `change` 回写；③ 去掉 range 上的 pointer capture，改用 window 级 `pointerup`/`pointercancel`/`blur` 兜底提交，拖出控件甚至窗口外松手也能提交；④ PlayerPage 异步续播前检查用户是否已交互（`userInteractedRef`），避免覆盖用户主动 seek | VideoControls.tsx, PlayerPage.tsx |
 
 ### 进行中 🔧
 
@@ -577,7 +578,7 @@ Tailwind 指令 + 自定义滚动条 + 全局 reset
 |------|------|
 | 自动隐藏 | 播放时 3 秒无操作自动淡出，暂停时始终显示，父容器 `onMouseMove` 调用 `wake()` 唤醒 |
 | 播放/暂停 | 按钮（含 `aria-label="播放/暂停"`）+ 点击视频画面切换 |
-| 进度条 | `<input range>` 自定义样式，主色渐变填充，拖拽 seek |
+| 进度条 | `<input range>` 自定义样式，主色渐变填充；拖拽中仅更新预览（`seekingRef`/`seekValueRef` 为权威值），松手在 window 级 `pointerup` 统一提交一次（不使用 `setPointerCapture`，避免 Chromium 原生 range 提前 `lostpointercapture`）；`seekTo` 提交时乐观同步 store 并忽略紧随的原生 `change` 回写，杜绝旧值弹回；聚焦时 `←`/`→` ±5s |
 | 时间显示 | `m:ss` 格式，拖拽时实时更新 seek 预览 |
 | 音量 | 滑块调节 (0~1) |
 | 倍速 | 下拉菜单：0.5x / 0.75x / 1x / 1.25x / 1.5x / 2x |
@@ -661,7 +662,7 @@ Header（← 系列名 + 剧集标题）
 
 **侧边栏行为：** 窗口化时固定显示；全屏时右侧显示 `◂` 按钮（鼠标移动唤醒，播放时 3 秒无操作控件+侧边栏按钮+鼠标光标一同隐藏，暂停时均保持显示），点击展开浮层侧边栏，选剧后自动关闭 + 跳转。展开时左侧半透明遮罩，点击遮罩也可关闭
 
-**断点续播：** mount 时查询该文件的观看历史，若 `progress > 30秒` 弹出确认框（"上次看到 XX:XX，是否继续？"），确认后 `video.currentTime = progress`；进度 ≤30秒则自动恢复不弹窗。
+**断点续播：** mount 时查询该文件的观看历史，若 `progress > 30秒` 弹出确认框（"上次看到 XX:XX，是否继续？"），确认后 `video.currentTime = progress`；进度 ≤30秒则自动恢复不弹窗。异步历史返回前若用户已点击/按键（`userInteractedRef`，window 捕获阶段监听 `pointerdown`/`keydown`），则放弃自动恢复，避免覆盖用户主动 seek。
 
 **自动保存：** `useEffect` 每 5 秒调用 `saveWatchProgress` 写入当前进度；组件卸载时 `return () => { saveProgress() }` 确保最后一次进度不丢失。
 
