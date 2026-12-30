@@ -19,8 +19,16 @@ export default function SeriesPage(): JSX.Element {
 
   // Active category tab (default to first available)
   const [activeCategory, setActiveCategory] = useState<SeriesCategory | null>(null)
+  // 切换系列时重置标签选择，并确保所选分类在当前系列中确实存在
+  useEffect(() => {
+    setActiveCategory(null)
+  }, [matched?.name])
   const shownCategory =
-    activeCategory ?? (matched ? matched.categories[0]?.category ?? null : null)
+    activeCategory && matched?.categories.some((c) => c.category === activeCategory)
+      ? activeCategory
+      : matched
+        ? matched.categories[0]?.category ?? null
+        : null
 
   // Episodes for current category
   const episodes = useMemo(() => {

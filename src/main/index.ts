@@ -1,10 +1,18 @@
 import { app, BrowserWindow, shell } from 'electron'
+import { existsSync } from 'fs'
 import { join } from 'path'
 import { registerIpcHandlers } from './ipc-handlers'
 import { registerMediaProtocol, registerMediaScheme } from './media-protocol'
 
 // 自定义本地资源协议（media://）必须在 app ready 之前声明
 registerMediaScheme()
+
+function resolveIconPath(): string | undefined {
+  const iconPath = app.isPackaged
+    ? join(app.getAppPath(), 'resources', 'icon.ico')
+    : join(__dirname, '../../resources/icon.ico')
+  return existsSync(iconPath) ? iconPath : undefined
+}
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -15,6 +23,8 @@ function createWindow(): void {
     show: false,
     autoHideMenuBar: true,
     title: '假面骑士播放器',
+    icon: resolveIconPath(),
+    backgroundColor: '#030712',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true

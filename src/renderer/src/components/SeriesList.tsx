@@ -51,7 +51,7 @@ export default function SeriesList({ series }: Props): JSX.Element {
                 className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
             ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-gray-800 via-gray-850 to-gray-900 group-hover:from-gray-750 group-hover:to-gray-800 transition-all duration-300" />
+              <div className="absolute inset-0 bg-gradient-to-br from-gray-800 via-gray-900 to-gray-950 group-hover:from-gray-700 group-hover:to-gray-800 transition-all duration-300" />
             )}
 
             {/* Bottom gradient overlay */}
