@@ -26,8 +26,8 @@
 | 剧集标题库 | 假面骑士W 全49话 + 假面骑士时王 全49话 + 假面骑士Drive 全48话 + `lookupTitle`/`hasSeriesTitles` 查询函数（大小写不敏感） | `src/shared/episode-titles.ts` |
 | 视频扫描器 | 递归扫描 → 目录结构解析系列/分类/集数 → 纯数字文件名自动补全标题 | `src/main/scanner.ts` |
 | JSON 存储 | 配置持久化 + 观看历史增删改查 | `src/main/storage.ts` |
-| IPC 通信 | 9 个通道：扫描、配置(读/写)、历史(单条/全部/保存)、视频路径、目录选择、封面图片 | `src/main/ipc-handlers.ts` |
-| Preload 桥梁 | 9 个 API 方法暴露 + 全局类型注入 | `src/preload/index.ts`, `src/renderer/src/env.d.ts` |
+| IPC 通信 | 8 个通道：扫描、配置(读/写)、历史(单条/全部/保存)、目录选择、封面图片 | `src/main/ipc-handlers.ts` |
+| Preload 桥梁 | 8 个 API 方法暴露 + 全局类型注入 | `src/preload/index.ts`, `src/renderer/src/env.d.ts` |
 | React 路由 | HashRouter 4 条路由 | `src/renderer/src/App.tsx` |
 | 状态管理 | useAppStore（4字段） + usePlayerStore（5字段） | `src/renderer/src/stores/` |
 | 首页 | 三态切换（空配置/无视频/系列浏览）+ Header + 目录配置弹窗 | `src/renderer/src/pages/HomePage.tsx` |
@@ -56,6 +56,7 @@
 | UI/UX 规范化 | 全应用 emoji 替换为 SVG 图标（新增 `Icons.tsx`）、添加 aria-label、全局 focus-visible 焦点环、尊重 prefers-reduced-motion、修复文字对比度、补全 cursor-pointer | Icons.tsx, main.css, tailwind.config.js, HomePage/PlayerPage/SeriesPage/HistoryPage/VideoControls/DirectoryConfig/SeriesList |
 | Drive 系列数据 | 新增 `假面骑士Drive` 剧集标题（全48话，TMDB 简体中文译名）+ 封面图 `Drive_Poster.webp`（854×1280 WebP）+ `COVERS` 映射（key 大小写不敏感，匹配目录 `假面骑士drive`） | episode-titles.ts, series-covers.ts, resources/Drive_Poster.webp |
 | Bug修复：封面被裁切 | 卡片由固定高度 `h-56`（接近正方形）改为竖版海报比例 `aspect-[3/4]`，封面恢复单层 `object-cover` 铺满卡片背景（与之前时王观感一致）；Drive 封面素材同步由 2:3 居中裁为 3:4（960×1280 WebP，与原图相比仅裁掉上下各约 5.5%） | SeriesList.tsx, resources/Drive_Poster.webp |
+| 安全加固：media:// 协议 + 单实例 | 移除 `webSecurity:false` 与 `sandbox:false`，改为自定义 `media://` 协议按需流式读取本地视频/封面（支持 Range 206），并限制仅可读取已配置视频目录与 resources 目录；新增单实例锁，重复启动只聚焦已有窗口；删除未使用的 `get-video-path` IPC/Preload 方法 | index.ts, media-protocol.ts, media-url.ts, ipc-handlers.ts, preload, VideoPlayer.tsx |
 
 ### 进行中 🔧
 
@@ -73,10 +74,11 @@ _当前无进行中任务_
 |------|------|
 | 数据存储用 JSON 文件而非 SQLite | `better-sqlite3` 需要原生编译，当前 VS2019 缺少 ClangCL 工具链导致无法安装，临时改用 `fs` 模块读写 JSON 文件 |
 | 前端路由用 HashRouter | Electron 加载 `file://` 协议，BrowserRouter 不兼容，HashRouter 无需服务端配置 |
-| `webSecurity: false` | 允许 Chromium 加载本地 `file://` 路径的视频文件 |
-| `sandbox: false` | Preload 脚本需要访问 Node.js API |
+| 自定义 `media://` 协议替代 `file://` | 不再关闭 `webSecurity` 加载本地文件；主进程通过 `protocol.handle('media')` 按需流式读取（支持 HTTP Range 206），并校验目标文件只能位于已配置视频目录或 `resources/` 内 |
+| `sandbox: true` | Preload 只使用 `contextBridge` + `ipcRenderer`，无需 Node.js API，可开启渲染进程沙箱 |
+| 单实例锁 | `app.requestSingleInstanceLock()` 防止多开，重复启动只聚焦已有窗口，避免两个进程同时写同一份配置与观看历史 |
+| `toMediaUrl()` 路径编码 | Windows 路径 `D:\videos\01.mp4` 编码为 `media://local/D%3A/videos/01.mp4`（反斜杠→正斜杠 + 逐段 `encodeURIComponent`），反向由 `mediaUrlToFilePath()` 还原 |
 | 扫描使用栈式迭代 | 避免深层目录递归导致栈溢出 |
-| `toFileUrl()` 路径编码 | Windows 路径 `D:\videos\01.mp4` 直接拼接 `file://` 得到非法 URL，需转正斜杠 + `encodeURIComponent` + 三斜杠格式 `file:///` |
 | `.rmvb` 加入扫描但不支持播放 | 用户实际视频大量为 RMVB 格式（RealMedia），Chromium HTML5 video 不支持解码。扫描器收录 `.rmvb` 以便在列表中可见，实际播放需用 ffmpeg 转码为 H.264 MP4 |
 | `lookupTitle` 大小写不敏感 | 目录名可能为 `假面骑士w` 而数据库 key 为 `假面骑士W`，精确匹配失败后做 `toLowerCase()` 回退查找 |
 | Flexbox 滚动需 `min-h-0` | Flex 子元素默认 `min-height: auto`，会被内容撑开导致 `overflow-y-auto` 失效。所有可滚动的 flex 子元素必须加 `min-h-0` 强制高度由 flex 约束 |
@@ -92,7 +94,9 @@ _当前无进行中任务_
 │                                                          │
 │  ┌─── Main Process (Node.js) ──────────────────────┐    │
 │  │                                                  │    │
-│  │  index.ts ─── 应用入口，创建窗口                   │    │
+│  │  index.ts ─── 应用入口，单实例锁 + 创建窗口         │    │
+│  │     ├─ media-protocol.ts ─── media:// 协议处理    │    │
+│  │     │     └─ shared/media-url.ts ─── 路径 ↔ URL   │    │
 │  │     └─ ipc-handlers.ts ─── IPC 路由注册           │    │
 │  │           ├─ scanner.ts    ─── 视频文件扫描        │    │
 │  │           │     └─ shared/episode-titles.ts       │    │
@@ -184,7 +188,7 @@ const TITLES: SeriesTitles = {
 | `getCoverFile(seriesName)` | 函数 → `string \| null` | 查询指定系列的封面图片文件名。**大小写不敏感** |
 | `hasCover(seriesName)` | 函数 → `boolean` | 判断是否有某系列的封面图片 |
 
-**图片文件：** 存放于 `resources/` 目录，WebP 格式，通过 `get-cover-url` IPC 通道转为 `file://` URL 供渲染进程加载。
+**图片文件：** 存放于 `resources/` 目录，WebP 格式，通过 `get-cover-url` IPC 通道转为 `media://` URL（`toMediaUrl()`）供渲染进程加载。
 
 **扩展方式：** 将新封面图片放入 `resources/`，在 `COVERS` 中添加映射即可：
 ```ts
@@ -194,6 +198,17 @@ const COVERS: Record<string, string> = {
   '假面骑士空我': 'Kuuga_Poster.webp',  // 新增
 }
 ```
+
+---
+
+### 2-ter. `src/shared/media-url.ts` — 本地路径 ↔ `media://` URL
+
+纯函数工具，被主进程（协议处理、封面 URL）与渲染进程（`<video src>`）共同引用。
+
+| 导出 | 签名 | 说明 |
+|------|------|------|
+| `toMediaUrl` | `(filePath: string) => string` | `D:\videos\01.mp4` → `media://local/D%3A/videos/01.mp4`；逐段 `encodeURIComponent`，POSIX 根路径去掉开头的 `/`（URL pathname 自带） |
+| `mediaUrlToFilePath` | `(url: string) => string \| null` | `media://local/...` → 还原为本地路径；协议或 host 不匹配、解析失败返回 `null`；Windows 路径去掉 pathname 开头的 `/` |
 
 ---
 
@@ -294,7 +309,7 @@ const COVERS: Record<string, string> = {
 
 ### 5. `src/main/ipc-handlers.ts` — IPC 通道注册
 
-运行在 **Main Process**，注册所有 IPC 通道（9 个），桥接前端请求与后端逻辑。
+运行在 **Main Process**，注册所有 IPC 通道（8 个），桥接前端请求与后端逻辑。
 
 | 导出函数 | 说明 |
 |------|------|
@@ -304,15 +319,29 @@ const COVERS: Record<string, string> = {
 
 | 通道名 | 方向 | 参数 | 返回值 | 触发操作 |
 |--------|------|------|--------|----------|
-| `scan-videos` | Renderer→Main | `directory?: string` | `{ files, series }` | scanner.scanVideos() |
+| `scan-videos` | Renderer→Main | `directory?: string, force?: boolean` | `{ files, series }` | scanner.scanVideos()（带 60s 缓存，`force` 强制重扫） |
 | `get-config` | Renderer→Main | — | `AppConfig` | storage.getConfig() |
 | `set-config` | Renderer→Main | `key: string, value: unknown` | `AppConfig` | storage.setConfig() |
 | `get-watch-history` | Renderer→Main | `filePath: string` | `WatchHistory \| null` | storage.getHistory() |
 | `get-all-watch-history` | Renderer→Main | — | `WatchHistory[]` | storage.getAllHistory() |
 | `save-watch-progress` | Renderer→Main | `WatchHistory` | — | storage.saveProgress() |
-| `get-video-path` | Renderer→Main | `filePath: string` | `string` | 透传文件路径 |
 | `select-directory` | Renderer→Main | — | `string \| null` | dialog.showOpenDialog() |
-| `get-cover-url` | Renderer→Main | `seriesName: string` | `string \| null` | series-covers.getCoverFile() → file:// URL |
+| `get-cover-url` | Renderer→Main | `seriesName: string` | `string \| null` | series-covers.getCoverFile() → `media://` URL（toMediaUrl） |
+
+---
+
+### 5-bis. `src/main/media-protocol.ts` — 本地资源协议
+
+把本地视频/封面通过自定义 `media://` 协议提供给渲染进程，替代 `webSecurity:false` + `file://`。
+
+| 导出 | 说明 |
+|------|------|
+| `registerMediaScheme()` | 必须在 `app.whenReady()` **之前**调用：`protocol.registerSchemesAsPrivileged` 将 `media` 声明为 `standard / secure / supportFetchAPI / stream` |
+| `registerMediaProtocol()` | `app ready` 后调用：`protocol.handle('media', ...)` 解析 URL → 校验路径白名单 → 按扩展名设置 MIME → 流式返回文件；解析 `Range: bytes=start-end / start- / -suffix` 返回 `206 Partial Content`，非法区间返回 `416` |
+
+**状态码：** `400` URL 非法、`403` 目标不在白名单（已配置视频目录 + `resources/`）、`404` 文件不存在或非普通文件。
+
+**白名单（`isAllowedPath`）：** 目标路径必须位于 `getConfig().videoDirectories` 中任一目录，或 `app.isPackaged ? process.resourcesPath : <项目>/resources` 之内，防止渲染进程借 `media://` 读取任意系统文件。
 
 ---
 
@@ -330,10 +359,11 @@ Electron 应用入口，在 `package.json` 中声明为 `"main"`。
 | `autoHideMenuBar` | `true` | 隐藏菜单栏 |
 | `title` | `'假面骑士播放器'` | 窗口标题 |
 | `webPreferences.preload` | `join(__dirname, '../preload/index.js')` | 注入 Preload 脚本 |
-| `webPreferences.sandbox` | `false` | 允许 Preload 访问 Node.js API |
-| `webPreferences.webSecurity` | `false` | 允许加载本地 `file://` 视频 |
+| `webPreferences.sandbox` | `true` | 渲染进程沙箱开启；Preload 仅用 `contextBridge` + `ipcRenderer`，无需 Node.js API |
+| `webPreferences.webSecurity` | 默认 `true`（不关闭） | 本地资源改由 `media://` 协议提供，不再放开同源/本地文件限制 |
 
 **额外处理：**
+- `registerMediaScheme()`：模块顶层（`app ready` 前）声明 `media` 协议特权
 - `setWindowOpenHandler`：外部链接用系统默认浏览器打开
 - 开发模式检测 `ELECTRON_RENDERER_URL` → `loadURL`，生产模式 → `loadFile`
 
@@ -341,7 +371,9 @@ Electron 应用入口，在 `package.json` 中声明为 `"main"`。
 
 | 生命周期 | 行为 |
 |------|------|
-| `app.whenReady()` | 注册 IPC → 创建窗口 |
+| `app.requestSingleInstanceLock()` | 模块加载时申请单实例锁；未拿到锁直接 `app.quit()` |
+| `app.on('second-instance')` | 重复启动时恢复并聚焦已存在窗口 |
+| `app.whenReady()` | 注册 `media://` 协议 → 注册 IPC → 创建窗口 |
 | `app.on('activate')` | macOS Dock 点击时若无窗口则重建 |
 | `app.on('window-all-closed')` | 非 macOS 平台直接退出 |
 
@@ -351,7 +383,7 @@ Electron 应用入口，在 `package.json` 中声明为 `"main"`。
 
 使用 `contextBridge.exposeInMainWorld` 将受限 API 暴露给渲染进程。
 
-**暴露对象：** `window.electronAPI`（9 个方法）
+**暴露对象：** `window.electronAPI`（8 个方法）
 
 | 方法 | 对应 IPC 通道 |
 |------|---------------|
@@ -361,7 +393,6 @@ Electron 应用入口，在 `package.json` 中声明为 `"main"`。
 | `getWatchHistory(filePath)` | `get-watch-history` |
 | `getAllWatchHistory()` | `get-all-watch-history` |
 | `saveWatchProgress(data)` | `save-watch-progress` |
-| `getVideoPath(relativePath)` | `get-video-path` |
 | `getCoverUrl(seriesName)` | `get-cover-url` |
 | `selectDirectory()` | `select-directory` |
 
@@ -513,7 +544,7 @@ Tailwind 指令 + 自定义滚动条 + 全局 reset
 **内部函数：**
 | 函数 | 说明 |
 |------|------|
-| `toFileUrl(filePath)` | 将 Windows 路径转为合法 file:// URL。`D:\videos\01.mp4` → `file:///D:/videos/01.mp4`，对路径片段做 `encodeURIComponent` 编码 |
+| `toMediaUrl(filePath)`（`shared/media-url.ts`） | 将本地路径转为 `media://` URL。`D:\videos\01.mp4` → `media://local/D%3A/videos/01.mp4`，逐段 `encodeURIComponent` 编码 |
 | `<video>` 定位 | 使用 `w-full h-full object-contain` + `autoPlay`，进入播放页自动播放，撑满父容器并保持宽高比。父容器 `flex items-center justify-center` 居中；高度约束由 PlayerPage 的 `min-h-0` 保证，窗口化不溢出、全屏铺满屏幕 |
 
 **事件处理：**
@@ -525,7 +556,7 @@ Tailwind 指令 + 自定义滚动条 + 全局 reset
 - `volumechange` → store.volume
 - `ratechange` → store.playbackRate
 
-**本地文件加载：** `src={toFileUrl(filePath)}` → 合法的 `file:///` URL
+**本地文件加载：** `src={toMediaUrl(filePath)}` → `media://local/...`，由主进程 `media://` 协议按需流式返回（支持 Range）
 
 #### 10.5 `VideoControls.tsx`
 
@@ -693,6 +724,17 @@ window.electronAPI.selectDirectory()    ipcMain.handle('select-directory')
 window.electronAPI.getWatchHistory(fp)  ipcMain.handle('get-watch-history')
 window.electronAPI.getAllWatchHistory() ipcMain.handle('get-all-watch-history')
 window.electronAPI.saveWatchProgress(d) ipcMain.handle('save-watch-progress')
-window.electronAPI.getVideoPath(fp)     ipcMain.handle('get-video-path')
 window.electronAPI.getCoverUrl(name)    ipcMain.handle('get-cover-url')
+```
+
+```
+视频/封面加载（渲染进程不经过 IPC，直接走自定义协议）
+════════════════════════════════════════════════════
+
+<video src="media://local/...">  ──┐
+<img   src="media://local/...">  ──┼──→  protocol.handle('media')  ──→  mediaUrlToFilePath()
+                                   │                                     │
+                                   │                               isAllowedPath() 白名单
+                                   │                                     │
+                                   └──←── 200/206 流式响应  ←──  按 Range 切片读取本地文件
 ```

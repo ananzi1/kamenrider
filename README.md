@@ -66,10 +66,11 @@ kamenrider/
 │   └── convert-rmvb.js           # RMVB → MP4 批量转码脚本
 ├── src/
 │   ├── main/                     # Electron 主进程
-│   │   ├── index.ts              # 窗口创建 + IPC 注册
+│   │   ├── index.ts              # 窗口创建 + 单实例锁 + IPC 注册
+│   │   ├── media-protocol.ts     # media:// 本地资源协议（视频/封面流式读取 + Range）
 │   │   ├── scanner.ts            # 视频文件递归扫描与解析
 │   │   ├── storage.ts            # JSON 读写（配置 + 观看历史）
-│   │   └── ipc-handlers.ts       # 9 个 IPC 通道处理器
+│   │   └── ipc-handlers.ts       # 8 个 IPC 通道处理器
 │   ├── preload/
 │   │   └── index.ts              # contextBridge 安全暴露 API
 │   ├── renderer/                 # React 渲染进程
@@ -94,9 +95,10 @@ kamenrider/
 │   │       │   └── Icons.tsx          # 7 个 SVG 图标组件
 │   │       └── stores/
 │   │           ├── useAppStore.ts     # 应用状态（系列列表/目录/加载态）
-│   │           └── usePlayerStore.ts  # 播放状态（进度/音量/倍速/全屏）
+│   │           └── usePlayerStore.ts  # 播放状态（进度/音量/倍速）
 │   └── shared/                   # 主进程 ↔ 渲染进程 共享
 │       ├── types.ts              # 核心类型定义（7 个导出）
+│       ├── media-url.ts          # 本地路径 ↔ media:// URL 互转
 │       ├── episode-titles.ts     # 剧集标题数据库（W 49话 + 时王 49话 + Drive 48话）
 │       └── series-covers.ts      # 系列封面图片映射
 └── resources/                    # 应用图标等静态资源
