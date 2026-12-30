@@ -2,7 +2,7 @@
 
 > Kamen Rider Local Video Player — Electron 桌面应用，专为假面骑士系列设计的本地视频管理与播放工具。
 
-[![Electron](https://img.shields.io/badge/Electron-33-47848f?logo=electron)](https://www.electronjs.org/)
+[![Electron](https://img.shields.io/badge/Electron-45-47848f?logo=electron)](https://www.electronjs.org/)
 [![React](https://img.shields.io/badge/React-18-61dafb?logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-5-646cff?logo=vite)](https://vitejs.dev/)
@@ -34,7 +34,7 @@
 
 | 层级 | 技术 | 版本 | 说明 |
 |------|------|------|------|
-| 桌面框架 | Electron | 33 | 基于 Chromium，内嵌视频解码 |
+| 桌面框架 | Electron | 45 | 基于 Chromium，内嵌视频解码 |
 | 前端框架 | React | 18 | 函数组件 + Hooks |
 | 类型系统 | TypeScript | 5 | 严格模式 |
 | 构建工具 | Vite | 5 | electron-vite 三入口打包 |

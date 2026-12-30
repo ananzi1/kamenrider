@@ -20,7 +20,7 @@
 
 | 阶段 | 内容 | 涉及文件 |
 |------|------|----------|
-| 项目脚手架 | Electron 33 + React 18 + Vite 5 + TypeScript 5 + Tailwind 3 + Zustand 5 | `package.json`, `electron.vite.config.ts`, `tsconfig*.json`, `tailwind.config.js` |
+| 项目脚手架 | Electron 45 + React 18 + Vite 5 + TypeScript 5 + Tailwind 3 + Zustand 5 | `package.json`, `electron.vite.config.ts`, `tsconfig*.json`, `tailwind.config.js` |
 | 主进程框架 | 窗口创建 (1200×800)、Preload 注入、IPC 注册入口 | `src/main/index.ts` |
 | 类型定义 | 7 个导出（2 常量 + 1 联合类型 + 4 interface） | `src/shared/types.ts` |
 | 剧集标题库 | 假面骑士W 全49话 + 假面骑士时王 全49话 + 假面骑士Drive 全48话 + `lookupTitle`/`hasSeriesTitles` 查询函数（大小写不敏感） | `src/shared/episode-titles.ts` |
@@ -37,7 +37,7 @@
 | 劇集列表 | 编号 + 标题 + 文件名，点击进入播放 | `src/renderer/src/components/EpisodeList.tsx` |
 | 视频播放器 | HTML5 `<video>` 封装 + 事件同步 store + `absolute inset-0` 定位 | `src/renderer/src/components/VideoPlayer.tsx` |
 | 播放控制栏 | 播放/暂停、进度条、时间、音量、倍速、全屏 + 键盘快捷键 | `src/renderer/src/components/VideoControls.tsx` |
-| 播放页 | 播放器 + 控制栏 + 剧集侧边栏 + 断点续播 + 每5秒自动保存进度 | `src/renderer/src/pages/PlayerPage.tsx` |
+| 播放页 | 播放器 + 控制栏 + 剧集侧边栏 + 断点续播 + 每5秒自动保存进度（暂停时跳过） | `src/renderer/src/pages/PlayerPage.tsx` |
 | 观看历史 | 按时间倒序列表 + 进度条 + 相对时间 + 点击跳转 | `src/renderer/src/pages/HistoryPage.tsx` |
 | Bug修复：file:// URL | Windows 路径转合法 file:// URL（反斜杠→正斜杠 + 三斜杠 + encodeURIComponent） | `src/renderer/src/components/VideoPlayer.tsx` |
 | Bug修复：RMVB扫描 | VIDEO_EXTENSIONS 新增 `.rmvb`，修复大量 RMVB 文件扫描不到的问题 | `src/shared/types.ts` |
@@ -57,6 +57,7 @@
 | Drive 系列数据 | 新增 `假面骑士Drive` 剧集标题（全48话，TMDB 简体中文译名）+ 封面图 `Drive_Poster.webp`（854×1280 WebP）+ `COVERS` 映射（key 大小写不敏感，匹配目录 `假面骑士drive`） | episode-titles.ts, series-covers.ts, resources/Drive_Poster.webp |
 | Bug修复：封面被裁切 | 卡片由固定高度 `h-56`（接近正方形）改为竖版海报比例 `aspect-[3/4]`，封面恢复单层 `object-cover` 铺满卡片背景（与之前时王观感一致）；Drive 封面素材同步由 2:3 居中裁为 3:4（960×1280 WebP，与原图相比仅裁掉上下各约 5.5%） | SeriesList.tsx, resources/Drive_Poster.webp |
 | 安全加固：media:// 协议 + 单实例 | 移除 `webSecurity:false` 与 `sandbox:false`，改为自定义 `media://` 协议按需流式读取本地视频/封面（支持 Range 206），并限制仅可读取已配置视频目录与 resources 目录；新增单实例锁，重复启动只聚焦已有窗口；删除未使用的 `get-video-path` IPC/Preload 方法 | index.ts, media-protocol.ts, media-url.ts, ipc-handlers.ts, preload, VideoPlayer.tsx |
+| 体验与工程细节修复 | ① 暂停时不再每 5 秒写历史，续播弹窗期间禁用全局快捷键；② 修复无封面降级渐变与倍速菜单的无效 Tailwind 类；③ 切换系列重置分类标签；④ 新增 `resources/icon.ico` 并设置窗口图标与深色背景 `#030712`；⑤ preload 全部 API 显式返回类型 + `ScanResult`，消除全部 6 处 TS 错误；⑥ 升级 Electron 28 → 45（Chromium 156 / Node 24），media 协议补 `corsEnabled` + ACAO 头以适配新版自定义协议 fetch 的 CORS 校验；⑦ 修复打包后封面路径（resources 位于 app.asar 内，改用 `app.getAppPath()`），重打 `dist-electron/win-unpacked` | PlayerPage/VideoControls/SeriesList/SeriesPage/preload/storage/types/media-protocol/ipc-handlers/index.ts, resources/icon.ico, package.json |
 
 ### 进行中 🔧
 
@@ -77,12 +78,13 @@ _当前无进行中任务_
 | 自定义 `media://` 协议替代 `file://` | 不再关闭 `webSecurity` 加载本地文件；主进程通过 `protocol.handle('media')` 按需流式读取（支持 HTTP Range 206），并校验目标文件只能位于已配置视频目录或 `resources/` 内 |
 | `sandbox: true` | Preload 只使用 `contextBridge` + `ipcRenderer`，无需 Node.js API，可开启渲染进程沙箱 |
 | 单实例锁 | `app.requestSingleInstanceLock()` 防止多开，重复启动只聚焦已有窗口，避免两个进程同时写同一份配置与观看历史 |
+| Electron 升级至 45 | Electron 28 已停止维护；升级到 45.8.3（Chromium 156 / Node 24）。新版对自定义协议 `fetch` 做 CORS 校验，`media` 协议随之开启 `corsEnabled` 并返回 `Access-Control-Allow-Origin: *`（应用仅加载本地页面且禁止远程导航） |
 | `toMediaUrl()` 路径编码 | Windows 路径 `D:\videos\01.mp4` 编码为 `media://local/D%3A/videos/01.mp4`（反斜杠→正斜杠 + 逐段 `encodeURIComponent`），反向由 `mediaUrlToFilePath()` 还原 |
 | 扫描使用栈式迭代 | 避免深层目录递归导致栈溢出 |
 | `.rmvb` 加入扫描但不支持播放 | 用户实际视频大量为 RMVB 格式（RealMedia），Chromium HTML5 video 不支持解码。扫描器收录 `.rmvb` 以便在列表中可见，实际播放需用 ffmpeg 转码为 H.264 MP4 |
 | `lookupTitle` 大小写不敏感 | 目录名可能为 `假面骑士w` 而数据库 key 为 `假面骑士W`，精确匹配失败后做 `toLowerCase()` 回退查找 |
 | Flexbox 滚动需 `min-h-0` | Flex 子元素默认 `min-height: auto`，会被内容撑开导致 `overflow-y-auto` 失效。所有可滚动的 flex 子元素必须加 `min-h-0` 强制高度由 flex 约束 |
-| `html,body{height:100%}` | Electron 28 内嵌 Chromium 中 `overflow:hidden` 会拦截鼠标滚轮事件，加 `html,body{height:100%}` 确保高度链从根元素贯通，滚轮事件穿透到子滚动容器 |
+| `html,body{height:100%}` | Electron 内嵌 Chromium 中 `overflow:hidden` 会拦截鼠标滚轮事件，加 `html,body{height:100%}` 确保高度链从根元素贯通，滚轮事件穿透到子滚动容器 |
 
 ---
 
@@ -188,7 +190,7 @@ const TITLES: SeriesTitles = {
 | `getCoverFile(seriesName)` | 函数 → `string \| null` | 查询指定系列的封面图片文件名。**大小写不敏感** |
 | `hasCover(seriesName)` | 函数 → `boolean` | 判断是否有某系列的封面图片 |
 
-**图片文件：** 存放于 `resources/` 目录，WebP 格式，通过 `get-cover-url` IPC 通道转为 `media://` URL（`toMediaUrl()`）供渲染进程加载。
+**图片文件：** 存放于 `resources/` 目录，WebP 格式，通过 `get-cover-url` IPC 通道转为 `media://` URL（`toMediaUrl()`）供渲染进程加载。打包后 resources 位于 `app.asar` 内，路径基于 `app.getAppPath()` 解析（`process.resourcesPath` 下并无封面文件）。
 
 **扩展方式：** 将新封面图片放入 `resources/`，在 `COVERS` 中添加映射即可：
 ```ts
@@ -336,12 +338,14 @@ const COVERS: Record<string, string> = {
 
 | 导出 | 说明 |
 |------|------|
-| `registerMediaScheme()` | 必须在 `app.whenReady()` **之前**调用：`protocol.registerSchemesAsPrivileged` 将 `media` 声明为 `standard / secure / supportFetchAPI / stream` |
+| `registerMediaScheme()` | 必须在 `app.whenReady()` **之前**调用：`protocol.registerSchemesAsPrivileged` 将 `media` 声明为 `standard / secure / supportFetchAPI / corsEnabled / stream` |
 | `registerMediaProtocol()` | `app ready` 后调用：`protocol.handle('media', ...)` 解析 URL → 校验路径白名单 → 按扩展名设置 MIME → 流式返回文件；解析 `Range: bytes=start-end / start- / -suffix` 返回 `206 Partial Content`，非法区间返回 `416` |
 
 **状态码：** `400` URL 非法、`403` 目标不在白名单（已配置视频目录 + `resources/`）、`404` 文件不存在或非普通文件。
 
-**白名单（`isAllowedPath`）：** 目标路径必须位于 `getConfig().videoDirectories` 中任一目录，或 `app.isPackaged ? process.resourcesPath : <项目>/resources` 之内，防止渲染进程借 `media://` 读取任意系统文件。
+**CORS：** 所有响应带 `Access-Control-Allow-Origin: *`，并开启 `corsEnabled`。Electron 45（Chromium 156）对自定义协议的 `fetch` 强制 CORS 校验，不加会被拦成 `TypeError: Failed to fetch` 而非返回 403；应用只加载本地页面且禁止远程导航，放开 ACAO 无额外暴露面。
+
+**白名单（`isAllowedPath`）：** 目标路径必须位于 `getConfig().videoDirectories` 中任一目录，或 `app.isPackaged ? process.resourcesPath : <项目>/resources` 之内，防止渲染进程借 `media://` 读取任意系统文件。打包后封面实际路径为 `<resources>/app.asar/resources/xxx.webp`，仍在 `process.resourcesPath` 之内。
 
 ---
 
@@ -358,6 +362,8 @@ Electron 应用入口，在 `package.json` 中声明为 `"main"`。
 | `show` | `false` | 初始隐藏，`ready-to-show` 事件触发后才显示，避免白屏闪烁 |
 | `autoHideMenuBar` | `true` | 隐藏菜单栏 |
 | `title` | `'假面骑士播放器'` | 窗口标题 |
+| `icon` | `resources/icon.ico`（存在时） | 窗口/任务栏图标；打包后在 `app.getAppPath()/resources/icon.ico`，开发时为项目 `resources/icon.ico`，缺失则回退默认图标 |
+| `backgroundColor` | `'#030712'` | 与页面 `gray-950` 背景一致，减少加载期间白闪 |
 | `webPreferences.preload` | `join(__dirname, '../preload/index.js')` | 注入 Preload 脚本 |
 | `webPreferences.sandbox` | `true` | 渲染进程沙箱开启；Preload 仅用 `contextBridge` + `ipcRenderer`，无需 Node.js API |
 | `webPreferences.webSecurity` | 默认 `true`（不关闭） | 本地资源改由 `media://` 协议提供，不再放开同源/本地文件限制 |
@@ -396,7 +402,7 @@ Electron 应用入口，在 `package.json` 中声明为 `"main"`。
 | `getCoverUrl(seriesName)` | `get-cover-url` |
 | `selectDirectory()` | `select-directory` |
 
-**类型导出：** `ElectronAPI` 类型用于 `src/renderer/src/env.d.ts` 中的全局类型注入。
+**类型导出：** `ElectronAPI` 类型用于 `src/renderer/src/env.d.ts` 中的全局类型注入。各方法均显式标注返回类型（`Promise<ScanResult / AppConfig / WatchHistory | null / WatchHistory[] / string | null / void>`），`setConfig` 的 key 为 `keyof AppConfig`。
 
 ---
 
@@ -562,8 +568,8 @@ Tailwind 指令 + 自定义滚动条 + 全局 reset
 
 悬浮式视频控制栏，叠加在 `VideoPlayer` 之上。
 
-**Props：** `{ videoRef: RefObject<HTMLVideoElement | null>; onShowChange?: (show: boolean) => void; isFullscreen?: boolean }`  
-**Ref 暴露：** `VideoControlsHandle { wake(): void }` — 父容器调用 `wake()` 恢复控件可见并重置3秒自动隐藏计时器。`onShowChange` 回调在控件可见性变化时通知父组件（用于同步侧边栏按钮显隐）；`isFullscreen` 由 PlayerPage 传入，用于切换全屏/退出全屏图标与 aria-label
+**Props：** `{ videoRef: RefObject<HTMLVideoElement | null>; onShowChange?: (show: boolean) => void; isFullscreen?: boolean; shortcutsEnabled?: boolean }`  
+**Ref 暴露：** `VideoControlsHandle { wake(): void }` — 父容器调用 `wake()` 恢复控件可见并重置3秒自动隐藏计时器。`onShowChange` 回调在控件可见性变化时通知父组件（用于同步侧边栏按钮显隐）；`isFullscreen` 由 PlayerPage 传入，用于切换全屏/退出全屏图标与 aria-label；`shortcutsEnabled`（默认 `true`）为 `false` 时忽略全局快捷键（续播确认弹窗打开期间由 PlayerPage 传入 `!resumeHistory`）
 
 **核心功能：** 
 
