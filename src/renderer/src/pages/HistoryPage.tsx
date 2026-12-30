@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { WatchHistory } from '../../../shared/types'
+import { lookupTitle } from '../../../shared/episode-titles'
 import { useAppStore } from '../stores/useAppStore'
 import { Tv, Film } from '../components/Icons'
 
@@ -33,17 +34,38 @@ function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`
 }
 
+/**
+ * 历史记录只保存系列名与集数，这里解析出纯剧集标题：
+ * 优先用扫描结果里的 episodeTitle（已去掉「第N话」前缀），
+ * 其次按系列名+集数查内置标题库，都没有时返回空字符串。
+ */
+function resolveEpisodeTitle(
+  scannedTitle: string | undefined,
+  seriesName: string,
+  episodeNumber: number
+): string {
+  if (scannedTitle) {
+    const stripped = scannedTitle.replace(/^第\d+[话集]\s*/, '').trim()
+    if (stripped && stripped !== `第${episodeNumber}集`) return stripped
+  }
+  if (episodeNumber > 0) {
+    const canonical = lookupTitle(seriesName, episodeNumber)
+    if (canonical) return canonical
+  }
+  return ''
+}
+
 export default function HistoryPage(): JSX.Element {
   const navigate = useNavigate()
   const { videoFiles } = useAppStore()
   const [history, setHistory] = useState<WatchHistory[]>([])
   const [loading, setLoading] = useState(true)
 
-  // Build filePath → videoId lookup map for navigation
-  const videoIdByPath = useMemo(() => {
-    const map = new Map<string, string>()
+  // Build filePath → video lookup map for navigation and episode titles
+  const videoByPath = useMemo(() => {
+    const map = new Map<string, { id: string; episodeTitle: string; episodeNumber: number }>()
     for (const f of videoFiles) {
-      map.set(f.filePath, f.id)
+      map.set(f.filePath, { id: f.id, episodeTitle: f.episodeTitle, episodeNumber: f.episodeNumber })
     }
     return map
   }, [videoFiles])
@@ -51,12 +73,12 @@ export default function HistoryPage(): JSX.Element {
   // Navigate to player by history item, looking up the correct video ID
   const handleHistoryClick = useCallback(
     (item: WatchHistory): void => {
-      const videoId = videoIdByPath.get(item.filePath)
-      if (videoId) {
-        navigate(`/player/${videoId}`)
+      const video = videoByPath.get(item.filePath)
+      if (video) {
+        navigate(`/player/${video.id}`)
       }
     },
-    [navigate, videoIdByPath]
+    [navigate, videoByPath]
   )
 
   useEffect(() => {
@@ -135,11 +157,15 @@ export default function HistoryPage(): JSX.Element {
       {/* History list */}
       <main className="flex-1 overflow-y-auto p-6">
         <div className="space-y-2 max-w-4xl mx-auto">
-          {history.map((item, idx) => {
-            const available = videoIdByPath.has(item.filePath)
+          {history.map((item) => {
+            const video = videoByPath.get(item.filePath)
+            const available = video !== undefined
+            // 优先用当前扫描结果里的集数/标题（历史上保存的集数可能来自旧解析规则）
+            const episodeNumber = video?.episodeNumber ?? item.episodeNumber
+            const episodeTitle = resolveEpisodeTitle(video?.episodeTitle, item.seriesName, episodeNumber)
             return (
             <button
-              key={idx}
+              key={item.filePath}
               onClick={() => handleHistoryClick(item)}
               disabled={!available}
               className={`w-full flex items-center gap-4 px-5 py-4 rounded-xl text-left transition-all duration-200 group ${
@@ -150,13 +176,18 @@ export default function HistoryPage(): JSX.Element {
             >
               {/* Episode info */}
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="text-sm text-gray-300 font-medium">{item.seriesName}</span>
-                  {item.episodeNumber > 0 && (
-                    <span className="text-xs text-gray-500">第{item.episodeNumber}集</span>
+                <div className="flex items-center gap-2 mb-1.5 min-w-0">
+                  <span className="text-sm text-gray-300 font-medium shrink-0">{item.seriesName}</span>
+                  {episodeNumber > 0 && (
+                    <span className="text-xs text-gray-500 shrink-0">第{episodeNumber}集</span>
+                  )}
+                  {episodeTitle && (
+                    <span className="text-sm text-gray-100 truncate" title={episodeTitle}>
+                      {episodeTitle}
+                    </span>
                   )}
                   {item.completed && (
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-green-400/10 border border-green-400/20 text-green-400">
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-green-400/10 border border-green-400/20 text-green-400 shrink-0">
                       已看完
                     </span>
                   )}
