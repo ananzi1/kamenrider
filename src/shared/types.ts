@@ -43,3 +43,9 @@ export interface AppConfig {
   videoDirectories: string[]
   volume?: number // 0-1, saved playback volume
 }
+
+// Result of scanning video directories
+export interface ScanResult {
+  files: VideoFile[]
+  series: Series[]
+}

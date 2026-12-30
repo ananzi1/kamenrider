@@ -48,8 +48,8 @@ export function getConfig(): AppConfig {
 }
 
 export function setConfig(key: keyof AppConfig, value: unknown): void {
-  const config = getConfig()
-  ;(config as Record<string, unknown>)[key] = value
+  const config: Record<string, unknown> = { ...getConfig() }
+  config[key] = value
   writeJSON(configFile(), config)
 }
 
