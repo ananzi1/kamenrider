@@ -99,7 +99,7 @@ kamenrider/
 │   └── shared/                   # 主进程 ↔ 渲染进程 共享
 │       ├── types.ts              # 核心类型定义（7 个导出）
 │       ├── media-url.ts          # 本地路径 ↔ media:// URL 互转
-│       ├── episode-titles.ts     # 剧集标题数据库（W 49话 + 时王 49话 + Drive 48话）
+│       ├── episode-titles.ts     # 剧集标题数据库（W 49话 + 时王 49话 + Drive 48话 + Fourze 48话）
 │       └── series-covers.ts      # 系列封面图片映射
 └── resources/                    # 应用图标等静态资源
 ```
