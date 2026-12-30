@@ -38,7 +38,7 @@
 | 视频播放器 | HTML5 `<video>` 封装 + 事件同步 store + `absolute inset-0` 定位 | `src/renderer/src/components/VideoPlayer.tsx` |
 | 播放控制栏 | 播放/暂停、进度条、时间、音量、倍速、全屏 + 键盘快捷键 | `src/renderer/src/components/VideoControls.tsx` |
 | 播放页 | 播放器 + 控制栏 + 剧集侧边栏 + 断点续播 + 每5秒自动保存进度（暂停时跳过） | `src/renderer/src/pages/PlayerPage.tsx` |
-| 观看历史 | 按时间倒序列表 + 进度条 + 相对时间 + 点击跳转 | `src/renderer/src/pages/HistoryPage.tsx` |
+| 观看历史 | 按时间倒序列表 + 系列名/集数/剧集标题 + 进度条 + 相对时间 + 点击跳转 | `src/renderer/src/pages/HistoryPage.tsx` |
 | Bug修复：file:// URL | Windows 路径转合法 file:// URL（反斜杠→正斜杠 + 三斜杠 + encodeURIComponent） | `src/renderer/src/components/VideoPlayer.tsx` |
 | Bug修复：RMVB扫描 | VIDEO_EXTENSIONS 新增 `.rmvb`，修复大量 RMVB 文件扫描不到的问题 | `src/shared/types.ts` |
 | Bug修复：标题不匹配 | `lookupTitle`/`hasSeriesTitles` 改为大小写不敏感，修复目录名与数据库 key 大小写不一致 | `src/shared/episode-titles.ts` |
@@ -671,7 +671,7 @@ Header（← 系列名 + 剧集标题）
 观看历史记录页。
 
 **数据获取：** `mount` → `getAllWatchHistory()` → 按 `lastWatchedAt` 倒序排列  
-**Store 依赖：** `useAppStore.videoFiles` → 构建 `videoIdByPath` Map（filePath → videoId），用于将历史记录中的文件路径映射为正确的路由参数
+**Store 依赖：** `useAppStore.videoFiles` → 构建 `videoByPath` Map（filePath → { id, episodeTitle, episodeNumber }），既用于将历史记录映射为正确的路由参数，也用于补齐集数与剧集标题（优先采用当前扫描结果，历史记录中旧的集数/标题仅作兜底）
 
 **内部辅助函数：**
 | 函数 | 说明 |
@@ -679,7 +679,8 @@ Header（← 系列名 + 剧集标题）
 | `formatDate(iso)` | 相对时间："刚刚" / "3 分钟前" / "2 小时前" / "5 天前" / 日期格式 |
 | `formatProgress(progress, duration)` | 百分比计算 |
 | `formatTime(seconds)` | `m:ss` 格式 |
-| `handleHistoryClick(item)` | 通过 `videoIdByPath` 查找 videoId 后 `navigate(/player/:videoId)`；若文件已不在扫描目录中则不跳转 |
+| `handleHistoryClick(item)` | 通过 `videoByPath` 查找 videoId 后 `navigate(/player/:videoId)`；若文件已不在扫描目录中则不跳转 |
+| `resolveEpisodeTitle(scannedTitle, seriesName, episodeNumber)` | 解析纯剧集标题：优先取扫描结果 `episodeTitle` 去掉「第N话」前缀；否则用 `lookupTitle()` 按系列名+集数查内置标题库；都没有返回空字符串 |
 
 **三种状态：**
 | 状态 | 显示 |
@@ -688,7 +689,7 @@ Header（← 系列名 + 剧集标题）
 | 空记录 | `<Tv>` 图标 + "暂无观看记录" + 引导文字 + 返回链接 |
 | 有记录 | Header（返回 + 标题 + 记录数）→ 历史列表 |
 
-**列表每行：** 系列名 + 集数标识 + 进度条（主色填充）+ 时间信息 + 最后观看时间（相对时间）+ 已看完标记（绿色标签），点击跳转对应播放页。若视频文件已不在扫描目录中（`videoIdByPath` 未命中），按钮置灰 `opacity-50 cursor-not-allowed` 且禁用点击。
+**列表每行：** 系列名 + 集数标识（第N集）+ 剧集标题（单行截断，悬停显示完整标题）+ 进度条（主色填充）+ 时间信息 + 最后观看时间（相对时间）+ 已看完标记（绿色标签），点击跳转对应播放页。若视频文件已不在扫描目录中（`videoByPath` 未命中），按钮置灰 `opacity-50 cursor-not-allowed` 且禁用点击。
 
 ---
 
